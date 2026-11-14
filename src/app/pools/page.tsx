@@ -17,6 +17,7 @@ import { isGroupPool, poolBadge, poolHref } from "@/lib/pool-format";
 import { resolveGroupPoolError, type ResolvedGroupPoolError } from "@/lib/groupPoolErrors";
 import { track } from "@/lib/analytics";
 import { GateSheet } from "@/components/group-pools/GateSheet";
+import { useDebtStatus } from "@/hooks/use-debt-status";
 import type {
   ActivePoolListItem,
   JoinedPoolListItem,
@@ -53,6 +54,8 @@ function PoolsHubContent() {
   const databaseUserId =
     typeof user?.unsafeMetadata?.userId === "string" ? user.unsafeMetadata.userId : null;
   const poolService = usePoolService();
+  // While the user owes anything their pool limit is 0, so the Join button is replaced up front.
+  const debt = useDebtStatus(databaseUserId || "", isLoaded && (!!databaseUserId || isDevMode()));
 
   const initialTab: TabKey = (() => {
     const t = searchParams.get("tab");
@@ -486,6 +489,7 @@ function PoolsHubContent() {
           }}
           onJoin={(poolId) => handleJoin(poolId)}
           isJoining={joiningPoolId === modalListItem.id}
+          owedTotal={debt.inDebt ? debt.total : 0}
         />
       )}
 

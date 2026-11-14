@@ -34,24 +34,30 @@ import { Dock } from "@/components/dashboard/Dock";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { UserProfile, UserReferral, UserStats } from "@/lib/api";
 import { ModeratorProfileRow } from "@/components/group-pools/ModeratorProfileRow";
+import { normalizeTier, TIER_INFO, type Tier } from "@/lib/tiers";
 
 const cardClass =
   "bg-[#FFFEFB] dark:bg-[#151A1F] rounded-2xl border border-[#E8E3D7] dark:border-white/10 shadow-[0_1px_0_rgba(26,35,50,0.02),0_1px_2px_rgba(26,35,50,0.04),0_4px_14px_rgba(26,35,50,0.04)] dark:shadow-black/20";
 
-const TIER_TONES: Record<string, string> = {
-  Silver: "bg-[#EDEEF1] text-[#5A6273] border-[#A8AEBB]/20 [--dot:#A8AEBB]",
-  Platinum: "bg-[#E6EEEC] text-[#0D4F3C] border-[#0D4F3C]/20 [--dot:#0D4F3C]",
-  Gold: "bg-[#FBF4DF] text-[#B58A28] border-[#D4A843]/20 [--dot:#D4A843]",
+// Silver < Gold < Platinum (Platinum = approved moderators).
+const TIER_TONES: Record<Tier, string> = {
+  SILVER: "bg-[#EDEEF1] text-[#5A6273] border-[#A8AEBB]/20 [--dot:#A8AEBB]",
+  GOLD: "bg-[#FBF4DF] text-[#B58A28] border-[#D4A843]/20 [--dot:#D4A843]",
+  PLATINUM: "bg-[#E6EEEC] text-[#0D4F3C] border-[#0D4F3C]/20 [--dot:#0D4F3C]",
 };
 
 function TierBadge({ tier }: { tier: string }) {
-  const label = tier.charAt(0).toUpperCase() + tier.slice(1).toLowerCase();
-  const tone = TIER_TONES[label] || TIER_TONES.Silver;
+  const key = normalizeTier(tier);
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold rounded-full border ${tone}`}>
-      <span className="w-[7px] h-[7px] rounded-full bg-[var(--dot)]" />
-      {label}
-    </span>
+    <div className="flex flex-col items-center gap-1">
+      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold rounded-full border ${TIER_TONES[key]}`}>
+        <span className="w-[7px] h-[7px] rounded-full bg-[var(--dot)]" />
+        {TIER_INFO[key].label}
+      </span>
+      <span className="text-[11px] text-[#6E788A] dark:text-gray-400 max-w-[260px] text-center leading-snug">
+        {TIER_INFO[key].description}
+      </span>
+    </div>
   );
 }
 

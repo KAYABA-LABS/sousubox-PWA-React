@@ -20,6 +20,8 @@ import { InviteCodeInput } from "@/components/group-pools/InviteCodeInput";
 import { GroupPoolPreview } from "@/components/group-pools/GroupPoolPreview";
 import { JoinRequestDrawer, type JoinRequestInput } from "@/components/group-pools/JoinRequestDrawer";
 import { GateSheet } from "@/components/group-pools/GateSheet";
+import { DebtJoinBlock } from "@/components/pools/DebtJoinBlock";
+import { useDebtStatus } from "@/hooks/use-debt-status";
 import {
   GPCard,
   GPFullPageLoader,
@@ -31,8 +33,14 @@ import {
 
 const RATE_LIMIT_SECONDS = 60;
 /** Inline errors that replace the Request button with a message (and maybe a link). */
-const BLOCKING_INLINE = new Set(["REQUEST_REJECTED", "REQUEST_ALREADY_OPEN", "ALREADY_MEMBER", "MODERATOR_OWN_POOL"]);
-const DRAWER_INLINE = new Set(["CONSENT_REQUIRED", "ORDER_ACCEPTANCE_REQUIRED"]);
+const BLOCKING_INLINE = new Set([
+  "REQUEST_REJECTED",
+  "REQUEST_ALREADY_OPEN",
+  "ALREADY_MEMBER",
+  "MODERATOR_OWN_POOL",
+  "POOL_REJOIN_NOT_ALLOWED",
+]);
+const DRAWER_INLINE = new Set(["CONSENT_REQUIRED", "ORDER_ACCEPTANCE_REQUIRED", "AUTO_CHARGE_CHOICE_REQUIRED"]);
 
 export default function JoinPoolPage() {
   return (
@@ -48,6 +56,7 @@ function JoinPoolContent() {
   const { userId, ready, isLoaded, isSignedIn } = useDatabaseUserId();
   const service = useGroupPoolService();
   const kycService = useKycService();
+  const debt = useDebtStatus(userId, ready);
 
   const codeParam = normalizeInviteCode(searchParams.get("code") ?? "");
   const activeCode = isValidInviteCode(codeParam) ? codeParam : null;
@@ -145,7 +154,7 @@ function JoinPoolContent() {
     setDrawerOpen(true);
   };
 
-  const submitRequest = async ({ acceptPayoutOrder, note }: JoinRequestInput) => {
+  const submitRequest = async ({ acceptPayoutOrder, autoChargeConsent, note }: JoinRequestInput) => {
     if (!activeCode || !preview) return;
     setSubmitting(true);
     setDrawerError(null);
@@ -153,6 +162,7 @@ function JoinPoolContent() {
       const request = await service.requestToJoin(userId, {
         code: activeCode,
         debtVisibilityConsent: true,
+        autoChargeConsent,
         ...(acceptPayoutOrder ? { acceptPayoutOrder: true } : {}),
         ...(note ? { note } : {}),
       });
@@ -269,6 +279,7 @@ function JoinPoolContent() {
         <GPStickyFooter>
           <JoinFooter
             pool={preview}
+            owedTotal={debt.inDebt ? debt.total : 0}
             blockingError={blockingError}
             checkingKyc={isCheckingKyc}
             onRequest={openRequestDrawer}
@@ -304,6 +315,7 @@ function JoinPoolContent() {
 
 function JoinFooter({
   pool,
+  owedTotal,
   blockingError,
   checkingKyc,
   onRequest,
@@ -311,6 +323,7 @@ function JoinFooter({
   onOpenPool,
 }: {
   pool: GroupPoolPreviewData;
+  owedTotal: number;
   blockingError: ResolvedGroupPoolError | null;
   checkingKyc: boolean;
   onRequest: () => void;
@@ -358,6 +371,10 @@ function JoinFooter({
 
   if (pool.spotsRemaining <= 0) {
     return <GPPrimaryButton disabled>Pool is full</GPPrimaryButton>;
+  }
+
+  if (owedTotal > 0) {
+    return <DebtJoinBlock total={owedTotal} />;
   }
 
   return (

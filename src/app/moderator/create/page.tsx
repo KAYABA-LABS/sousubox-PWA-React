@@ -34,6 +34,7 @@ import {
   EconomicsFields,
   EstimatePanel,
   ParticipateField,
+  PlatformRulesNotice,
   usePoolValues,
 } from "@/components/group-pools/PoolConfigFields";
 import {
@@ -193,6 +194,7 @@ function CreatePoolWizard() {
             <GPCard>
               <EconomicsFields form={form} />
             </GPCard>
+            <PlatformRulesNotice />
             <EstimatePanel values={values} />
           </>
         )}
@@ -200,6 +202,7 @@ function CreatePoolWizard() {
         {step === 3 && (
           <>
             <ReviewCard values={values} onEdit={goTo} />
+            <PlatformRulesNotice showLockedNote />
             <EstimatePanel values={values} />
             <GPCard>
               <ParticipateField form={form} />

@@ -365,7 +365,7 @@ function DepositAmountContent() {
                 <Alert className="bg-amber-50 border-amber-200 dark:bg-amber-500/10 dark:border-amber-500/20">
                   <ShieldAlert className="w-4 h-4" />
                   <AlertTitle>Minimum deposit required</AlertTitle>
-                  <AlertDescription>A minimum deposit of GH₵ 350.00 is required to unlock withdrawals.</AlertDescription>
+                  <AlertDescription>A minimum deposit of GH₵ 50.00 is required to unlock withdrawals.</AlertDescription>
                 </Alert>
               )}
 

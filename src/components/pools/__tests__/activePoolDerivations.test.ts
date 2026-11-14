@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { contributionRingStatus, payoutStatusMap } from "@/components/pools/activePoolDerivations";
+import {
+  collapseByMember,
+  contributionRingStatus,
+  currentCycleMemberStatuses,
+  groupCompletedCycles,
+  payoutStatusMap,
+} from "@/components/pools/activePoolDerivations";
+import type { ActivePoolContributionEntry, ActivePoolDetails, PoolMemberRef } from "@/lib/api";
 import { poolHref } from "@/lib/pool-format";
 
 describe("contributionRingStatus", () => {
@@ -39,5 +46,72 @@ describe("poolHref", () => {
     expect(poolHref("p1", { origin: "GROUP" }, "active")).toBe("/pools/group/p1");
     expect(poolHref("p1", { origin: "TEMPLATE" }, "joined")).toBe("/pools/p1?type=joined");
     expect(poolHref("p1", undefined, "active")).toBe("/pools/p1?type=active");
+  });
+});
+
+const member = (id: string): PoolMemberRef => ({ id, username: id, firstName: id, lastName: "", photoUrl: null });
+const day = (
+  user: PoolMemberRef,
+  cycleNumber: number,
+  completed: boolean,
+  cycleStatus = completed ? "COMPLETED_ON_TIME" : "PENDING"
+): ActivePoolContributionEntry => ({ cycleNumber, user, amount: 20, cycleStatus, completed, isMine: user.id === "me", prepaid: false });
+
+describe("collapseByMember", () => {
+  const ama = member("ama");
+  const me = member("me");
+
+  it("returns one row per member with paid days out of the interval", () => {
+    const rows = collapseByMember(
+      [day(ama, 1, true), day(me, 1, true), day(ama, 1, true), day(me, 1, false), day(ama, 1, true)],
+      7
+    );
+    expect(rows.map((r) => [r.user.id, r.paidDays, r.totalDays, r.status])).toEqual([
+      ["ama", 3, 7, "paid"],
+      ["me", 1, 7, "pending"],
+    ]);
+    expect(rows[1].isMine).toBe(true);
+  });
+
+  it("worst day wins", () => {
+    const [row] = collapseByMember([day(ama, 1, true), day(ama, 1, false, "UNCOVERED"), day(ama, 1, false, "COMPLETED_LATE")]);
+    expect(row.status).toBe("uncovered");
+  });
+
+  it("falls back to the most entries any member has when the interval is unknown", () => {
+    const rows = collapseByMember([day(ama, 1, true), day(ama, 1, true), day(me, 1, true)]);
+    expect(rows.map((r) => r.totalDays)).toEqual([2, 2]);
+  });
+});
+
+describe("cycle derivations collapse daily entries", () => {
+  const ama = member("ama");
+  const me = member("me");
+  const details = {
+    currentCycle: 2,
+    contributionTimeline: [
+      day(me, 1, false, "MISSED"),
+      day(ama, 1, true),
+      day(me, 1, true),
+      day(ama, 1, true),
+      day(ama, 2, true),
+      day(me, 2, false),
+      day(ama, 2, false),
+    ],
+  } as unknown as ActivePoolDetails;
+
+  it("current cycle has one entry per member", () => {
+    expect(currentCycleMemberStatuses(details, 7).map((m) => [m.user.id, m.paidDays])).toEqual([
+      ["ama", 1],
+      ["me", 0],
+    ]);
+  });
+
+  it("completed cycles list fully paid members first", () => {
+    const [cycle1] = groupCompletedCycles(details, 2);
+    expect(cycle1.members.map((m) => [m.user.id, m.status, m.paidDays])).toEqual([
+      ["ama", "paid", 2],
+      ["me", "pending", 1],
+    ]);
   });
 });

@@ -34,6 +34,7 @@ const RULES: Record<string, ErrorRule> = {
   [RATE_LIMITED]: rule("inline", "Too many tries. Wait a few minutes and try again."),
   CONSENT_REQUIRED: rule("inline", "Please confirm you understand how missed payments are shown."),
   ORDER_ACCEPTANCE_REQUIRED: rule("inline", "Please accept the payout order to continue."),
+  AUTO_CHARGE_CHOICE_REQUIRED: rule("inline", "Choose whether we may charge you automatically if you're approved later."),
 
   KYC_REQUIRED: rule("sheet", "Verify your ID to join group pools.", { sheet: "KYC_REQUIRED" }),
   OUTSTANDING_DEBT: rule("sheet", "You have an unpaid balance. Clear it to join a pool.", { sheet: "OUTSTANDING_DEBT" }),
@@ -55,6 +56,7 @@ const RULES: Record<string, ErrorRule> = {
   REQUEST_ALREADY_OPEN: rule("inline", "You already have an open request for this pool."),
   ALREADY_MEMBER: rule("inline", "You're already a member of this pool."),
   MODERATOR_OWN_POOL: rule("inline", "You moderate this pool."),
+  POOL_REJOIN_NOT_ALLOWED: rule("inline", "You left or were removed from this pool and can't rejoin it."),
 
   POOL_FULL: rule("toast", "This pool is full.", { refetch: true }),
   POOL_NOT_ACCEPTING: rule("toast", "This pool isn't accepting new members.", { refetch: true }),
@@ -77,7 +79,8 @@ const RULES: Record<string, ErrorRule> = {
   ALREADY_SUSPENDED: rule("toast", "Your moderator role is suspended.", { refetch: true }),
   ALREADY_REVOKED: rule("toast", "Your moderator role was revoked.", { refetch: true }),
   INVALID_POOL_CONFIG: rule("inline", "Some settings need changing."),
-  CONFIG_FROZEN: rule("inline", "Amounts and size are locked once the first member is approved."),
+  FIELD_NOT_EDITABLE: rule("inline", "Only the name and description can be changed after a pool is created."),
+  NOTHING_TO_UPDATE: rule("toast", "Nothing to save."),
 
   NOT_A_MODERATOR: rule("page", "You're not a pool moderator."),
   NOT_POOL_MODERATOR: rule("page", "You don't moderate this pool."),
@@ -104,6 +107,22 @@ const RULES: Record<string, ErrorRule> = {
   POOL_DISPUTED: rule("toast", "This pool is under review, so changes are paused.", { refetch: true }),
 
   NO_OUTSTANDING_DEBT: rule("toast", "You don't owe anything.", { refetch: true }),
+
+  // Relocking a reserve after reinstatement (GP-53)
+  NOT_REINSTATED: rule("inline", "Only members reinstated after repaying a debt can relock a reserve.", { refetch: true }),
+  NOT_ACTIVE_MEMBER: rule("inline", "Only active members can lock a reserve.", { refetch: true }),
+  RESERVE_FULL: rule("inline", "Your reserve is already at the maximum.", { refetch: true }),
+  AMOUNT_TOO_HIGH: rule("inline", "That's more than you can lock. Lower the amount."),
+
+  // Support tickets (MM-07)
+  INVALID_TICKET: rule("inline", "Some details are missing. Check the subject and message."),
+  INVALID_MESSAGE: rule("inline", "Write a message (up to 4000 characters)."),
+  TICKET_NOT_FOUND: rule("page", "We couldn't find that ticket."),
+  TICKET_CLOSED: rule("inline", "This ticket is closed. Open a new one if you still need help.", { refetch: true }),
+
+  // Auth (F1): handled globally too, these are the fallbacks.
+  UNAUTHENTICATED: rule("toast", "Your session has ended. Please sign in again."),
+  FORBIDDEN_USER_MISMATCH: rule("toast", "Something went wrong with your account session. Please sign in again."),
   NOTHING_TO_ACCEPT: rule("toast", "There's nothing to accept.", { refetch: true }),
 };
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeMember } from "@/lib/groupPoolMembers";
-import { checkForRow, snapshotRows } from "@/lib/moderatorEligibility";
+import { eligibilityRows } from "@/lib/moderatorEligibility";
 
 describe("normalizeMember", () => {
   it("reads a nested user", () => {
@@ -24,24 +24,49 @@ describe("normalizeMember", () => {
   });
 });
 
-describe("snapshotRows", () => {
-  it("pairs values with required thresholds and maps them to checks", () => {
-    const rows = snapshotRows({
-      reputationScore: 640,
-      completedPools: 1,
-      accountAgeDays: 12,
-      kycStatus: "VERIFIED",
-      required: { reputationScore: 700, completedPools: 2, accountAgeDays: 30 },
-    });
-    const reputation = rows.find((r) => r.key === "reputationScore");
-    expect(reputation).toMatchObject({ value: "640", required: "700", label: "Reputation Score" });
-    expect(checkForRow(reputation!)).toBe("REPUTATION_TOO_LOW");
-    expect(checkForRow(rows.find((r) => r.key === "accountAgeDays")!)).toBe("ACCOUNT_TOO_NEW");
-    expect(checkForRow(rows.find((r) => r.key === "completedPools")!)).toBe("NOT_ENOUGH_COMPLETED_POOLS");
-    expect(rows.find((r) => r.key === "kycStatus")?.required).toBeNull();
+describe("eligibilityRows", () => {
+  const snapshot = {
+    kycStatus: "VERIFIED",
+    amountOwedBalance: 0,
+    groupDebtOutstanding: 0,
+    reputationScore: 640,
+    accountAgeDays: 12,
+    completedPools: 1,
+    stats: { contributionScore: 300, reliabilityScore: 55, trustScore: 400, completionScore: 200, totalActiveDays: 9 },
+    required: {
+      minReputation: 700,
+      minAccountAgeDays: 30,
+      minCompletedPools: 2,
+      moderatorMinContributionScore: 500,
+      moderatorMinReliabilityScore: 60,
+      moderatorMinTrustScore: 300,
+      moderatorMinCompletionScore: 250,
+      moderatorMinTotalActiveDays: 20,
+    },
+  };
+
+  it("pairs each gate with the user's value and the requirement", () => {
+    const rows = eligibilityRows(
+      [
+        { code: "REPUTATION_TOO_LOW", message: "low" },
+        { code: "CONTRIBUTION_SCORE_TOO_LOW", message: "low" },
+        { code: "NOT_ENOUGH_ACTIVE_DAYS", message: "few" },
+        { code: "NOT_ENOUGH_COMPLETED_POOLS", message: "few" },
+      ],
+      snapshot
+    );
+    const byCode = Object.fromEntries(rows.map((r) => [r.code, r]));
+    expect(byCode.REPUTATION_TOO_LOW).toMatchObject({ met: false, value: "640", required: "700" });
+    expect(byCode.CONTRIBUTION_SCORE_TOO_LOW).toMatchObject({ met: false, value: "300", required: "500" });
+    expect(byCode.NOT_ENOUGH_ACTIVE_DAYS).toMatchObject({ met: false, value: "9 days", required: "20 days" });
+    expect(byCode.TRUST_SCORE_TOO_LOW).toMatchObject({ met: true, value: "400", required: "300" });
+    expect(byCode.NOT_ENOUGH_COMPLETED_POOLS.message).toMatch(/without ever defaulting/);
+    expect(byCode.KYC_REQUIRED.required).toBeNull();
   });
 
-  it("copes with a missing snapshot", () => {
-    expect(snapshotRows(null)).toEqual([]);
+  it("still lists unknown failure codes", () => {
+    const rows = eligibilityRows([{ code: "SOMETHING_NEW", message: "New rule not met" }], null);
+    expect(rows.at(-1)).toMatchObject({ code: "SOMETHING_NEW", label: "New rule not met", met: false });
+    expect(rows.every((r) => r.code === "SOMETHING_NEW" || r.value === null)).toBe(true);
   });
 });

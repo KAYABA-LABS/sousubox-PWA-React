@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import type { DiscoverPool, AvailablePoolDetails } from "@/lib/api";
 import { poolBadge } from "@/lib/pool-format";
+import { DebtJoinBlock } from "@/components/pools/DebtJoinBlock";
 
 interface PoolDetailModalProps {
   listItem: DiscoverPool;
@@ -39,6 +40,8 @@ interface PoolDetailModalProps {
   onClose: () => void;
   onJoin: (poolId: string, slots: number) => void;
   isJoining: boolean;
+  /** Total the user owes; when > 0 joining is blocked with a link to the debts page. */
+  owedTotal?: number;
 }
 
 export function PoolDetailModal({
@@ -50,6 +53,7 @@ export function PoolDetailModal({
   onClose,
   onJoin,
   isJoining,
+  owedTotal = 0,
 }: PoolDetailModalProps) {
   const slots = 1;
   const [activeTab, setActiveTab] = useState("info");
@@ -242,6 +246,9 @@ export function PoolDetailModal({
                 <a href="/kyc" className="text-[#0D4F3C] dark:text-[#156B53] underline">Submit your ID</a>
               </p>
             </div> */}
+            {owedTotal > 0 ? (
+              <DebtJoinBlock total={owedTotal} />
+            ) : (
             <Button
               onClick={() => onJoin(listItem.id, slots)}
               disabled={isJoining}
@@ -251,6 +258,7 @@ export function PoolDetailModal({
                 <><FileText className="w-5 h-5" /> Join Pool</>
               )}
             </Button>
+            )}
           </div>
         )}
       </DialogContent>

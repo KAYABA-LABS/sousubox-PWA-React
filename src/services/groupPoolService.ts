@@ -7,6 +7,7 @@ import {
   type GroupEnvelope,
   type CreateJoinRequestBody,
   type GroupPoolConfigInput,
+  type GroupPoolUpdateInput,
   type JoinRequestStatus,
   type ModeratorApplication,
   type UploadOptions,
@@ -47,6 +48,9 @@ export function useGroupPoolService() {
     acceptOrder: (userId: string, poolId: string) =>
       unwrap(api.acceptPayoutOrder(userId, poolId), "Failed to accept order"),
 
+    relockReserve: (userId: string, poolId: string, amount: number) =>
+      unwrap(api.relockReserve(poolId, userId, amount), "Failed to lock reserve"),
+
     getMyDebts: async (userId: string) =>
       (await unwrap(api.getMyGroupDebts(userId), "Failed to load debts")) ?? { totalOutstanding: 0, debts: [] },
 
@@ -78,7 +82,7 @@ export function useGroupPoolService() {
     createPool: (userId: string, body: GroupPoolConfigInput) =>
       unwrap(api.createGroupPool(userId, body), "Failed to create pool"),
 
-    updatePool: (userId: string, poolId: string, body: Partial<GroupPoolConfigInput>) =>
+    updatePool: (userId: string, poolId: string, body: GroupPoolUpdateInput) =>
       unwrap(api.updateGroupPool(userId, poolId, body), "Failed to update pool"),
 
     regenerateInviteCode: (userId: string, poolId: string) =>

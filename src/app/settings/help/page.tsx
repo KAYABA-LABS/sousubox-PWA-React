@@ -24,6 +24,16 @@ export default function HelpCenter() {
           <span>Settings</span>
         </button>
         <h1 className="text-2xl font-bold text-[#0C0F14] dark:text-white mb-6">Help Center</h1>
+        <button
+          onClick={() => router.push("/support")}
+          className="w-full mb-6 bg-[#0D4F3C] hover:bg-[#156B53] text-white rounded-xl p-4 flex justify-between items-center transition-colors"
+        >
+          <span className="text-left">
+            <span className="block font-semibold">Contact support</span>
+            <span className="block text-xs text-white/70">Open a ticket or check on one you&apos;ve sent</span>
+          </span>
+          <ChevronRight className="w-5 h-5" />
+        </button>
         <div className="mb-6">
           <input
             type="text"

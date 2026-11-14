@@ -9,7 +9,7 @@ import { api, ApiError } from "@/lib/api";
 import { groupPoolsEnabled } from "@/lib/featureFlags";
 import type { ActivePoolDetails, JoinedPoolDetails } from "@/lib/api";
 import { isDevMode } from "@/lib/dev";
-import { ArrowLeft, Users, Calendar, Loader2, Landmark, Info, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Users, Calendar, Loader2, Landmark, Info, CheckCircle2, Flag } from "lucide-react";
 import { toast } from "sonner";
 import { PoolCycleHeroCard } from "@/components/pools/PoolCycleHeroCard";
 import { ContributionStatusCard } from "@/components/pools/ContributionStatusCard";
@@ -17,6 +17,10 @@ import { MyContributionStatusCard } from "@/components/pools/MyContributionStatu
 import { PoolActivityTabs } from "@/components/pools/PoolActivityTabs";
 import { currentCycleMemberStatuses, groupCompletedCycles, payoutRows } from "@/components/pools/activePoolDerivations";
 import { isGroupPool, poolBadge } from "@/lib/pool-format";
+import { PausedBanner } from "@/components/group-pools/GroupHealthCard";
+import { MovedToEndNotice } from "@/components/pools/MovedToEndNotice";
+import { groupPoolCopy } from "@/lib/copy/groupPools";
+import { supportNewTicketHref } from "@/lib/support";
 
 function formatLongDate(value: string | null) {
   if (!value) return null;
@@ -133,7 +137,12 @@ function PoolDetailContent() {
   }
 
   return viewMode === "active" && activeDetails ? (
-    <ActiveView details={activeDetails} onBack={() => router.back()} onContribute={() => router.push(`/pools/${poolId}/contribute`)} />
+    <ActiveView
+      details={activeDetails}
+      onBack={() => router.back()}
+      onContribute={() => router.push(`/pools/${poolId}/contribute`)}
+      onReportProblem={() => router.push(supportNewTicketHref({ category: "DISPUTE", poolId }))}
+    />
   ) : joinedDetails ? (
     <JoinedView details={joinedDetails} onBack={() => router.back()} />
   ) : null;
@@ -189,12 +198,16 @@ function ActiveView({
   details,
   onBack,
   onContribute,
+  onReportProblem,
 }: {
   details: ActivePoolDetails;
   onBack: () => void;
   onContribute: () => void;
+  onReportProblem: () => void;
 }) {
-  const currentCycleEntries = currentCycleMemberStatuses(details);
+  // Template pools pause (never cancel) when >30% of real members default (TP-10, DEFAULT_THRESHOLD).
+  const isPaused = details.status?.toUpperCase() === "PAUSED";
+  const currentCycleMembers = currentCycleMemberStatuses(details);
   const completedCycles = groupCompletedCycles(details);
   const payouts = payoutRows(details);
 
@@ -202,12 +215,15 @@ function ActiveView({
     <main id="main-content" role="main" className="min-h-screen bg-[#FBF6EF] dark:bg-[#0C0F14] flex flex-col pb-36 font-sans">
       <DetailHeader
         title={details.nickname}
-        badgeLabel={details.healthLabel === "ON_TRACK" ? "On Track" : "At Risk"}
-        badgeTone={details.healthLabel === "ON_TRACK" ? "emerald" : "amber"}
+        badgeLabel={isPaused ? "Paused" : details.healthLabel === "ON_TRACK" ? "On Track" : "At Risk"}
+        badgeTone={!isPaused && details.healthLabel === "ON_TRACK" ? "emerald" : "amber"}
         onBack={onBack}
       />
 
       <div className="flex-1 px-5 max-w-xl mx-auto w-full space-y-4">
+        {isPaused && <PausedBanner pauseReason={details.pauseReason ?? "DEFAULT_THRESHOLD"} />}
+        {details.memberRisk?.status === "DEFAULTED" && <MovedToEndNotice />}
+
         <PoolCycleHeroCard
           badge={poolBadge({ tier: details.tier })}
           cyclePot={details.cyclePot}
@@ -218,7 +234,7 @@ function ActiveView({
         />
 
         <ContributionStatusCard
-          entries={currentCycleEntries}
+          members={currentCycleMembers}
           contributedCount={details.contributedCount}
           totalMembers={details.totalMembers}
         />
@@ -228,6 +244,13 @@ function ActiveView({
         )}
 
         <PoolActivityTabs completedCycles={completedCycles} payouts={payouts} />
+
+        <button
+          onClick={onReportProblem}
+          className="w-full flex items-center justify-center gap-1.5 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 hover:text-[#0C0F14] dark:hover:text-white"
+        >
+          <Flag className="w-3.5 h-3.5" /> {groupPoolCopy.reportProblem}
+        </button>
       </div>
 
       {details.myContribution && !details.myContribution.paidThisCycle && (

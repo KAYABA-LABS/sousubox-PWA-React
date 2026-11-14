@@ -12,11 +12,13 @@ function renderDrawer(pool = makePreview(), onSubmit = vi.fn()) {
 }
 
 describe("canSubmitJoinRequest", () => {
-  it("needs consent, plus order acceptance for MANUAL pools", () => {
-    expect(canSubmitJoinRequest(false, false, false)).toBe(false);
-    expect(canSubmitJoinRequest(true, false, false)).toBe(true);
-    expect(canSubmitJoinRequest(true, true, false)).toBe(false);
-    expect(canSubmitJoinRequest(true, true, true)).toBe(true);
+  it("needs consent, an auto-charge answer, plus order acceptance for MANUAL pools", () => {
+    expect(canSubmitJoinRequest(false, false, false, true)).toBe(false);
+    expect(canSubmitJoinRequest(true, false, false, null)).toBe(false);
+    expect(canSubmitJoinRequest(true, false, false, true)).toBe(true);
+    expect(canSubmitJoinRequest(true, false, false, false)).toBe(true);
+    expect(canSubmitJoinRequest(true, true, false, true)).toBe(false);
+    expect(canSubmitJoinRequest(true, true, true, false)).toBe(true);
   });
 });
 
@@ -29,11 +31,14 @@ describe("JoinRequestDrawer", () => {
     expect(send()).toBeDisabled();
 
     await user.click(screen.getByLabelText("I understand and agree."));
+    expect(send()).toBeDisabled();
+
+    await user.click(screen.getByLabelText(/No, let the request expire/));
     expect(send()).toBeEnabled();
 
     await user.type(screen.getByLabelText(/Note to the moderator/), "  Hi, I'm Kofi  ");
     await user.click(send());
-    expect(onSubmit).toHaveBeenCalledWith({ acceptPayoutOrder: false, note: "Hi, I'm Kofi" });
+    expect(onSubmit).toHaveBeenCalledWith({ acceptPayoutOrder: false, autoChargeConsent: false, note: "Hi, I'm Kofi" });
   });
 
   it("requires accepting the order on MANUAL pools and shows my position", async () => {
@@ -48,12 +53,13 @@ describe("JoinRequestDrawer", () => {
     const { send, onSubmit } = renderDrawer(pool);
 
     await user.click(screen.getByLabelText("I understand and agree."));
+    await user.click(screen.getByLabelText(/Yes, charge me automatically/));
     expect(send()).toBeDisabled();
 
     await user.click(screen.getByLabelText("I accept this payout order. I'll receive my payout in position 2."));
     expect(send()).toBeEnabled();
 
     await user.click(send());
-    expect(onSubmit).toHaveBeenCalledWith({ acceptPayoutOrder: true, note: "" });
+    expect(onSubmit).toHaveBeenCalledWith({ acceptPayoutOrder: true, autoChargeConsent: true, note: "" });
   });
 });

@@ -109,15 +109,29 @@ export function GroupHealthCard({ transparency, onRepay }: GroupHealthCardProps)
   );
 }
 
-export function PausedBanner({ pauseReason }: { pauseReason: string | null }) {
+/** Why the pool paused, in plain words. Unknown codes fall back to the generic explanation. */
+export function pauseReasonText(pauseReason: string | null | undefined): string | null {
+  switch (pauseReason) {
+    case "DEFAULT_THRESHOLD":
+      return groupPoolCopy.paused.reasons.DEFAULT_THRESHOLD;
+    case "BOND_EXHAUSTED":
+      return groupPoolCopy.paused.reasons.BOND_EXHAUSTED;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Pools never close or settle because of missed payments; they pause (Business decision 1).
+ * Used by group pools and, for `DEFAULT_THRESHOLD`, template pools.
+ */
+export function PausedBanner({ pauseReason }: { pauseReason: string | null | undefined }) {
+  const reason = pauseReasonText(pauseReason);
   return (
     <div role="status" className="rounded-[24px] bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 p-5">
-      <p className="text-sm font-bold text-amber-800 dark:text-amber-300">Payouts are paused</p>
-      <p className="mt-1 text-xs text-amber-900/80 dark:text-amber-200/80 leading-relaxed">
-        {pauseReason ? `${pauseReason.replace(/\.$/, "")}. ` : ""}
-        The pool&apos;s guarantee has run out, so payouts are on hold until the moderator tops it up or members repay what
-        they owe. Keep contributing daily. Held payouts are paid in order once the pool resumes.
-      </p>
+      <p className="text-sm font-bold text-amber-800 dark:text-amber-300">{groupPoolCopy.paused.title}</p>
+      {reason && <p className="mt-1 text-xs font-medium text-amber-900 dark:text-amber-200 leading-relaxed">{reason}</p>}
+      <p className="mt-1 text-xs text-amber-900/80 dark:text-amber-200/80 leading-relaxed">{groupPoolCopy.paused.body}</p>
     </div>
   );
 }

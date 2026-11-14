@@ -73,14 +73,15 @@ describe("toCreateBody", () => {
 });
 
 describe("toUpdateBody", () => {
-  it("sends only changed fields, and empty text to clear it", () => {
-    const next = { ...valid, rulesText: "", maxMembers: 12 };
-    expect(toUpdateBody(valid, next, false)).toEqual({ rulesText: "", maxMembers: 12 });
+  const initial = { name: "Makola Traders", description: "For traders" };
+
+  it("sends only changed fields, trimmed", () => {
+    expect(toUpdateBody(initial, { name: " Makola Traders ", description: "For traders" })).toEqual({});
+    expect(toUpdateBody(initial, { name: "New name ", description: "For traders" })).toEqual({ name: "New name" });
   });
 
-  it("leaves out economics once frozen", () => {
-    const next = { ...valid, name: "New name", contributionAmount: 50 };
-    expect(toUpdateBody(valid, next, true)).toEqual({ name: "New name" });
+  it("sends an empty description so it can be cleared", () => {
+    expect(toUpdateBody(initial, { ...initial, description: "  " })).toEqual({ description: "" });
   });
 });
 

@@ -64,7 +64,8 @@ export function ManualOrderList({ order, myUserId }: { order: GroupPoolPreviewDa
 export function GroupPoolPreview({ pool, myUserId }: { pool: GroupPoolPreviewData; myUserId?: string }) {
   const [tab, setTab] = useState("info");
 
-  const rows: [React.ElementType, string, string][] = [
+  // [icon, label, value, isPlatformRule]: late fee and lifelines are platform defaults (GP-16).
+  const rows: [React.ElementType, string, string, boolean?][] = [
     [Repeat, "Contribution", `${formatGhs(pool.contributionAmount)} daily`],
     [CalendarDays, "Payout", pool.payoutFrequencyLabel || `Every ${pool.payoutIntervalDays} days`],
     [HandCoins, "Each payout", formatGhs(pool.payoutAmount)],
@@ -72,8 +73,8 @@ export function GroupPoolPreview({ pool, myUserId }: { pool: GroupPoolPreviewDat
     [ShieldCheck, "Security reserve", formatGhs(pool.securityReserve)],
     [Receipt, "Joining fee", formatGhs(pool.joiningFee)],
     [Percent, "Management fee", formatRate(pool.managementFeePercent)],
-    [Clock, "Late fee", formatRate(pool.latePenaltyRate)],
-    [LifeBuoy, "Lifelines", String(pool.contributionLifelines)],
+    [Clock, "Late fee", formatRate(pool.latePenaltyRate), true],
+    [LifeBuoy, "Lifelines", String(pool.contributionLifelines), true],
     [RefreshCw, "Cycles", String(pool.totalCycles)],
     [Users, "Payout order", ORDER_LABELS[pool.payoutOrderType] ?? pool.payoutOrderType],
   ];
@@ -126,11 +127,16 @@ export function GroupPoolPreview({ pool, myUserId }: { pool: GroupPoolPreviewDat
           <div className="p-5">
             <TabsContent value="info" className="mt-0 space-y-4">
               <div className="divide-y divide-black/[0.05] dark:divide-white/5">
-                {rows.map(([Icon, label, value]) => (
+                {rows.map(([Icon, label, value, platformRule]) => (
                   <div key={label} className="flex justify-between items-center py-2.5 gap-3">
                     <span className="flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-300">
                       <Icon className="h-4 w-4 text-gray-500 dark:text-gray-400" />
                       {label}
+                      {platformRule && (
+                        <span className="rounded-full bg-black/5 dark:bg-white/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                          {groupPoolCopy.platformRules.badge}
+                        </span>
+                      )}
                     </span>
                     <span className="text-sm font-medium text-[#0C0F14] dark:text-white text-right">{value}</span>
                   </div>

@@ -24,6 +24,7 @@ import { groupPoolsEnabled } from "@/lib/featureFlags";
 import { poolHref } from "@/lib/pool-format";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { Dock } from "@/components/dashboard/Dock";
+import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import { usePoolService } from "@/services/poolService";
 import { useSavingsService } from "@/services/savingsService";
 import { useKycService } from "@/services/kycService";
@@ -185,6 +186,8 @@ export default function ClientDashboard() {
     return () => clearTimeout(t);
   }, [showWelcome]);
 
+  const unreadCount = useUnreadNotifications(isLoaded);
+
   const handleDeposit = () => router.push("/deposit");
   const handleWithdraw = () => router.push("/withdraw");
   const handleTransfer = () => router.push("/transfer");
@@ -223,11 +226,16 @@ export default function ClientDashboard() {
           </div>
 
           <button
-            onClick={() => router.push("/activity")}
+            onClick={() => router.push("/inbox")}
+            aria-label={unreadCount ? `Inbox, ${unreadCount} unread` : "Inbox"}
             className="w-10 h-10 rounded-full bg-white dark:bg-[#151A1F] hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center border border-black/[0.06] dark:border-white/10 relative transition-colors shadow-[0_1px_3px_rgba(0,0,0,0.06)] dark:shadow-black/20"
           >
             <Bell className="w-[18px] h-[18px] text-gray-500 dark:text-gray-400" strokeWidth={1.75} />
-            <div className="absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-500 border-2 border-white dark:border-[#151A1F]" />
+            {!!unreadCount && (
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 border-2 border-white dark:border-[#151A1F] text-[9px] font-bold text-white flex items-center justify-center">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
+            )}
           </button>
         </div>
       </header>
@@ -264,7 +272,7 @@ export default function ClientDashboard() {
               <div className="space-y-1">
                 <h3 className="text-sm font-bold text-[#0C0F14] dark:text-white">Complete KYC verification</h3>
                 <p className="text-[13px] text-gray-500 dark:text-gray-400 leading-relaxed">
-                  Verify your identity to unlock group savings circles, deposits, transfers, and platinum access.
+                  Verify your identity to unlock deposits, transfers and savings pools, and to start moving up to Gold.
                 </p>
                 <button
                   onClick={() => router.push("/kyc")}
@@ -338,10 +346,10 @@ export default function ClientDashboard() {
             </div>
 
             {/* Quick Action Row */}
-            <div className={`grid ${groupPoolsEnabled ? "grid-cols-5 gap-1.5" : "grid-cols-4 gap-2"} pt-2`}>
+            <div className={`grid ${groupPoolsEnabled ? "grid-cols-4 gap-1.5" : "grid-cols-4 gap-2"} pt-2`}>
               <QuickActionButton icon={ArrowDown} label="Deposit" onClick={handleDeposit} enabled={isKycVerified} />
               <QuickActionButton icon={ArrowUp} label="Withdraw" onClick={handleWithdraw} enabled={isKycVerified} />
-              <QuickActionButton icon={ArrowRightLeft} label="Transfer" onClick={handleTransfer} enabled={isKycVerified} />
+              {/* <QuickActionButton icon={ArrowRightLeft} label="Transfer" onClick={handleTransfer} enabled={isKycVerified} /> */}
               <QuickActionButton icon={CreditCard} label="Pay" onClick={handlePay} enabled={isKycVerified} />
               {groupPoolsEnabled && (
                 // Not KYC-gated: the invite preview is open to everyone; the join step checks KYC.

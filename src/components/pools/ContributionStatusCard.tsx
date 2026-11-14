@@ -1,18 +1,17 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { MemberAvatar } from "./MemberAvatar";
-import { contributionRingStatus } from "./activePoolDerivations";
-import type { ActivePoolContributionEntry } from "@/lib/api";
+import { MemberContributionAvatar } from "./MemberAvatar";
+import type { MemberCycleStatus } from "./activePoolDerivations";
 
 interface ContributionStatusCardProps {
-  entries: ActivePoolContributionEntry[];
+  members: MemberCycleStatus[];
   contributedCount: number;
   totalMembers: number;
 }
 
-export function ContributionStatusCard({ entries, contributedCount, totalMembers }: ContributionStatusCardProps) {
-  const hasUncovered = entries.some((e) => contributionRingStatus(e) === "uncovered");
+export function ContributionStatusCard({ members, contributedCount, totalMembers }: ContributionStatusCardProps) {
+  const hasUncovered = members.some((m) => m.status === "uncovered");
   return (
     <div className="bg-white dark:bg-[#151A1F] border border-black/[0.04] dark:border-white/10 rounded-[24px] p-5 shadow-[0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-black/20">
       <div className="flex items-center justify-between mb-3">
@@ -21,12 +20,12 @@ export function ContributionStatusCard({ entries, contributedCount, totalMembers
           <span className="font-bold text-emerald-600 dark:text-emerald-400">{contributedCount}</span> of {totalMembers} paid
         </span>
       </div>
-      {entries.length === 0 ? (
+      {members.length === 0 ? (
         <p className="text-xs text-gray-500 dark:text-gray-400">No contribution data for this cycle yet.</p>
       ) : (
         <div className="flex flex-wrap gap-3 mb-4">
-          {entries.map((e) => (
-            <MemberAvatar key={`${e.cycleNumber}-${e.user.id}`} user={e.user} status={contributionRingStatus(e)} size="md" />
+          {members.map((m) => (
+            <MemberContributionAvatar key={m.user.id} member={m} size="md" />
           ))}
         </div>
       )}

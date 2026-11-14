@@ -4,8 +4,9 @@ import { CheckCircle2 } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { memberName } from "@/lib/pool-format";
-import { MemberAvatar } from "./MemberAvatar";
-import { contributionRingStatus, type CompletedCycleGroup } from "./activePoolDerivations";
+import { debtCopy } from "@/lib/copy/debt";
+import { MemberAvatar, MemberContributionAvatar } from "./MemberAvatar";
+import type { CompletedCycleGroup } from "./activePoolDerivations";
 import type { ActivePoolPayoutEntry, PayoutStatus } from "@/lib/api";
 
 interface PoolActivityTabsProps {
@@ -49,9 +50,9 @@ function ContributionTimelineTab({ groups }: { groups: CompletedCycleGroup[] }) 
   return (
     <Accordion type="single" collapsible defaultValue={mostRecentCycle}>
       {groups.map((g) => {
-        const paidCount = g.entries.filter((e) => e.completed).length;
-        const uncoveredCount = g.entries.filter((e) => contributionRingStatus(e) === "uncovered").length;
-        const missedCount = g.entries.length - paidCount - uncoveredCount;
+        const paidCount = g.members.filter((m) => m.status === "paid").length;
+        const uncoveredCount = g.members.filter((m) => m.status === "uncovered").length;
+        const missedCount = g.members.length - paidCount - uncoveredCount;
         return (
           <AccordionItem
             key={g.cycleNumber}
@@ -75,9 +76,9 @@ function ContributionTimelineTab({ groups }: { groups: CompletedCycleGroup[] }) 
               </div>
             </AccordionTrigger>
             <AccordionContent className="pt-1 pb-4 pl-4 pt-2">
-              <div className="flex flex-wrap gap-2">
-                {g.entries.map((e) => (
-                  <MemberAvatar key={`${g.cycleNumber}-${e.user.id}`} user={e.user} status={contributionRingStatus(e)} size="sm" />
+              <div className="flex flex-wrap gap-3">
+                {g.members.map((m) => (
+                  <MemberContributionAvatar key={m.user.id} member={m} size="sm" />
                 ))}
               </div>
             </AccordionContent>
@@ -108,6 +109,9 @@ function PayoutTimelineTab({ payouts, statuses }: { payouts: ActivePoolPayoutEnt
                 <p className="text-[10px] text-amber-700 dark:text-amber-400">Held, will be paid when the pool resumes</p>
               ) : (
                 entry.projected && <p className="text-[10px] text-gray-500 dark:text-gray-400">Projected</p>
+              )}
+              {typeof entry.debtDeducted === "number" && entry.debtDeducted > 0 && (
+                <p className="text-[10px] text-red-700 dark:text-red-400">{debtCopy.payoutDebtDeducted(entry.debtDeducted)}</p>
               )}
             </div>
             <span className="text-sm font-bold text-[#0C0F14] dark:text-white shrink-0">GHS {entry.amount}</span>

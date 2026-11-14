@@ -12,7 +12,7 @@ const active = (status: "ACTIVE" | "PAUSED"): ActivePoolDetails => ({
   tier: null,
   status,
   pausedAt: status === "PAUSED" ? "2026-10-10T00:00:00.000Z" : null,
-  pauseReason: status === "PAUSED" ? "Guarantee ran out" : null,
+  pauseReason: status === "PAUSED" ? "BOND_EXHAUSTED" : null,
   healthLabel: status === "PAUSED" ? "AT_RISK" : "ON_TRACK",
   currentCycle: 3,
   totalCycles: 4,
@@ -28,8 +28,12 @@ const active = (status: "ACTIVE" | "PAUSED"): ActivePoolDetails => ({
     { cycleNumber: 3, user: ama, amount: 280, completed: false, projected: true },
   ],
   contributionTimeline: [
+    // One entry per member per day: contributions are daily.
+    { cycleNumber: 2, user: ama, amount: 20, cycleStatus: "COMPLETED_ON_TIME", completed: true, isMine: false, prepaid: false },
     { cycleNumber: 2, user: ama, amount: 20, cycleStatus: "UNCOVERED", completed: false, isMine: false, prepaid: false },
     { cycleNumber: 2, user: me, amount: 20, cycleStatus: "COMPLETED_ON_TIME", completed: true, isMine: true, prepaid: false },
+    { cycleNumber: 2, user: me, amount: 20, cycleStatus: "COMPLETED_ON_TIME", completed: true, isMine: true, prepaid: false },
+    { cycleNumber: 3, user: me, amount: 20, cycleStatus: "COMPLETED_ON_TIME", completed: true, isMine: true, prepaid: false },
     { cycleNumber: 3, user: me, amount: 20, cycleStatus: "PENDING", completed: false, isMine: true, prepaid: false },
   ],
 });
@@ -39,7 +43,7 @@ const transparency = (paused: boolean): PoolTransparency => ({
   name: "Accra Market Women",
   status: paused ? "PAUSED" : "ACTIVE",
   pausedAt: null,
-  pauseReason: paused ? "Guarantee ran out" : null,
+  pauseReason: paused ? "BOND_EXHAUSTED" : null,
   bond: { total: 400, remaining: paused ? 0 : 60, coveragePercent: 20, totalPoolValue: 2000, status: paused ? "DEPLETED" : "LOCKED" },
   uncovered: { days: paused ? 1 : 0, amount: paused ? 20 : 0 },
   debts: paused ? [{ name: "Kofi", photoUrl: null, isMe: true, amountOwed: 60, daysMissed: 3, amountRepaid: 0 }] : [],
@@ -69,7 +73,7 @@ test.describe("Running group pools", () => {
       ])
     );
     api.get(/^\/pool-1\/details$/, () =>
-      ok({ id: "pool-1", status: paused ? "PAUSED" : "ACTIVE", origin: "GROUP", name: "Accra Market Women", moderatorId: "u-mod" })
+      ok({ id: "pool-1", status: paused ? "PAUSED" : "ACTIVE", origin: "GROUP", name: "Accra Market Women", moderatorId: "u-mod", payoutIntervalDays: 7 })
     );
     api.get(/^\/pool-1\/activePoolDetails\//, () => ({ body: { success: true, data: active(paused ? "PAUSED" : "ACTIVE") } }));
     api.get(/^\/groupPools\/pool-1\/transparency\//, () => ok(transparency(paused)));
@@ -88,9 +92,18 @@ test.describe("Running group pools", () => {
     await page.getByRole("heading", { name: "Accra Market Women" }).click();
     await expect(page).toHaveURL(/\/pools\/group\/pool-1$/);
 
-    await expect(page.getByText("Payouts are paused")).toBeVisible();
-    await expect(page.getByText(/Guarantee ran out\. The pool's guarantee has run out/)).toBeVisible();
+    await expect(page.getByText("Payouts are on hold", { exact: true })).toBeVisible();
+    await expect(page.getByText(/moderator's guarantee couldn't cover some missed days/)).toBeVisible();
+    await expect(page.getByText(/The pool resumes once the debt is repaid or covered by the platform/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Contribute GH₵20.00" })).toBeVisible();
+
+    // Daily entries collapse to one avatar per member, with paid/total days.
+    await expect(page.getByRole("group", { name: /days paid$/ })).toHaveCount(3); // 1 current-cycle + 2 in the open cycle 2
+    await expect(page.getByRole("group", { name: "Kofi, 1 of 7 days paid" })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Ama, 1 of 7 days paid" })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Kofi, 2 of 7 days paid" })).toBeVisible();
+    await expect(page.getByText("1 paid")).toBeVisible();
+    await expect(page.getByText("1 not yet covered")).toBeVisible();
 
     await page.getByRole("tab", { name: "Payout Timeline" }).click();
     await expect(page.getByText("Held", { exact: true })).toBeVisible();
@@ -101,7 +114,7 @@ test.describe("Running group pools", () => {
     await expect(page.getByText("Repaid GH₵60.00. You're all clear.")).toBeVisible();
     expect(api.calls.find((c) => c.path.startsWith("/groupPools/debts/repay/"))?.body).toEqual({ poolId: "pool-1" });
 
-    await expect(page.getByText("Payouts are paused")).toHaveCount(0);
+    await expect(page.getByText("Payouts are on hold", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Nobody owes the pool anything.")).toBeVisible();
   });
 

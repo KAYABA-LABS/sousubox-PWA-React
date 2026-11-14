@@ -4,7 +4,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { memberInitials, memberName } from "@/lib/pool-format";
 import type { PoolMemberRef } from "@/lib/api";
-import type { ContributionRingStatus } from "./activePoolDerivations";
+import type { ContributionRingStatus, MemberCycleStatus } from "./activePoolDerivations";
 
 const SIZE_CLASSES = {
   xs: "w-6 h-6 text-[9px]",
@@ -46,5 +46,31 @@ export function MemberAvatar({ user, status, size = "sm", muted, className }: Me
         {memberInitials(user)}
       </AvatarFallback>
     </Avatar>
+  );
+}
+
+interface MemberContributionAvatarProps {
+  member: MemberCycleStatus;
+  size?: keyof typeof SIZE_CLASSES;
+}
+
+/** Member avatar with a "paid/total days" fraction underneath, for contribution cards. */
+export function MemberContributionAvatar({ member, size = "sm" }: MemberContributionAvatarProps) {
+  const { user, status, paidDays, totalDays } = member;
+  const complete = totalDays > 0 && paidDays >= totalDays;
+  const label = `${memberName(user)}, ${paidDays} of ${totalDays} days paid`;
+  return (
+    <div role="group" aria-label={label} title={label} className="flex flex-col items-center gap-1.5">
+      <MemberAvatar user={user} status={status} size={size} />
+      <span
+        aria-hidden="true"
+        className={cn(
+          "text-[10px] font-semibold tabular-nums leading-none",
+          complete ? "text-emerald-600 dark:text-emerald-400" : "text-gray-500 dark:text-gray-400"
+        )}
+      >
+        {paidDays}/{totalDays}
+      </span>
+    </div>
   );
 }

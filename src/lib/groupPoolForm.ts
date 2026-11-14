@@ -1,10 +1,14 @@
 import { z } from "zod";
-import type { GroupPoolConfigInput, PayoutOrderType } from "@/lib/api";
+import type { GroupPoolConfigInput, GroupPoolUpdateInput, PayoutOrderType } from "@/lib/api";
 
-/** Plan decision 12. The server stays authoritative and may reject some of these. */
+/**
+ * Group-pool payout intervals: the policy's `allowedPayoutIntervals` (seeded as 1, 4, 7, 14, 30).
+ * There's no user-facing policy endpoint, so these mirror the seed; the server stays
+ * authoritative and `INVALID_POOL_CONFIG` lists the allowed set if the policy changes.
+ */
 export const INTERVAL_OPTIONS = [
   { days: 1, label: "Daily" },
-  { days: 3, label: "Every 3 days" },
+  { days: 4, label: "Every 4 days" },
   { days: 7, label: "Weekly" },
   { days: 14, label: "Every 2 weeks" },
   { days: 30, label: "Monthly" },
@@ -17,9 +21,12 @@ export const ORDER_TYPES: { value: PayoutOrderType; label: string; description: 
 ];
 
 // Policy bounds aren't readable yet (backend request B1), so only basic shape is checked here.
+const nameField = z.string().trim().min(3, "Use at least 3 characters").max(60, "Keep the name under 60 characters");
+const descriptionField = z.string().max(500, "Keep the description under 500 characters");
+
 export const poolConfigSchema = z.object({
-  name: z.string().trim().min(1, "Give the pool a name").max(80, "Keep the name under 80 characters"),
-  description: z.string().max(500, "Keep the description under 500 characters"),
+  name: nameField,
+  description: descriptionField,
   rulesText: z.string().max(2000, "Keep the rules under 2000 characters"),
   contributionAmount: z
     .number({ error: "Enter the daily amount" })
@@ -54,13 +61,6 @@ export const STEP_FIELDS: Record<WizardStep, (keyof PoolConfigValues)[]> = {
   3: ["moderatorParticipates"],
 };
 
-export const ECONOMIC_FIELDS: (keyof PoolConfigValues)[] = [
-  "contributionAmount",
-  "maxMembers",
-  "payoutIntervalDays",
-  "payoutOrderType",
-];
-
 export function stepForField(field: keyof PoolConfigValues): WizardStep {
   return ([1, 2, 3] as const).find((step) => STEP_FIELDS[step].includes(field)) ?? 3;
 }
@@ -92,28 +92,18 @@ export function toCreateBody(values: PoolConfigValues): GroupPoolConfigInput {
   };
 }
 
-/** Only the fields that changed, for `PUT /update`; economics are left out once frozen. */
-export function toUpdateBody(
-  initial: PoolConfigValues,
-  values: PoolConfigValues,
-  economicsLocked: boolean
-): Partial<GroupPoolConfigInput> {
-  // Unlike create, empty text is sent so a description or rules can be cleared.
-  const normalize = (v: PoolConfigValues) => ({
-    name: v.name.trim(),
-    description: v.description.trim(),
-    rulesText: v.rulesText.trim(),
-    contributionAmount: v.contributionAmount,
-    maxMembers: v.maxMembers,
-    payoutIntervalDays: v.payoutIntervalDays,
-    payoutOrderType: v.payoutOrderType,
-  });
-  const before = normalize(initial);
-  const next = normalize(values);
-  const keys = (Object.keys(next) as (keyof typeof next)[]).filter(
-    (key) => !economicsLocked || !ECONOMIC_FIELDS.includes(key)
-  );
-  return Object.fromEntries(keys.filter((key) => next[key] !== before[key]).map((key) => [key, next[key]]));
+/** What a moderator can still edit (GP-24): name and description, only while FORMING. */
+export const poolEditSchema = z.object({ name: nameField, description: descriptionField });
+export type PoolEditValues = z.infer<typeof poolEditSchema>;
+
+/** Only the fields that changed, for `PUT /update`. Empty description is sent so it can be cleared. */
+export function toUpdateBody(initial: PoolEditValues, values: PoolEditValues): GroupPoolUpdateInput {
+  const body: GroupPoolUpdateInput = {};
+  const name = values.name.trim();
+  const description = values.description.trim();
+  if (name !== initial.name.trim()) body.name = name;
+  if (description !== initial.description.trim()) body.description = description;
+  return body;
 }
 
 const DRAFT_KEY = "groupPoolDraft";

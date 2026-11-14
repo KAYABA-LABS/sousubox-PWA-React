@@ -1,13 +1,20 @@
 "use client";
 
 import { Controller, useWatch, type UseFormReturn } from "react-hook-form";
-import { AlertTriangle, Calculator, Lock } from "lucide-react";
+import { AlertTriangle, Calculator, Lock, ShieldCheck } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { estimatePool } from "@/lib/groupPoolEstimate";
-import { DEFAULT_POOL_CONFIG, INTERVAL_OPTIONS, ORDER_TYPES, type PoolConfigValues } from "@/lib/groupPoolForm";
-import { formatGhs } from "@/lib/pool-format";
+import {
+  DEFAULT_POOL_CONFIG,
+  INTERVAL_OPTIONS,
+  ORDER_TYPES,
+  type PoolConfigValues,
+  type PoolEditValues,
+} from "@/lib/groupPoolForm";
+import { groupPoolCopy } from "@/lib/copy/groupPools";
+import { formatGhs, formatRate } from "@/lib/pool-format";
 
 type Form = UseFormReturn<PoolConfigValues>;
 
@@ -50,13 +57,12 @@ function Field({
   );
 }
 
-function NumberInput({ form, name, id, placeholder, step, disabled }: {
+function NumberInput({ form, name, id, placeholder, step }: {
   form: Form;
   name: "contributionAmount" | "maxMembers";
   id: string;
   placeholder: string;
   step?: string;
-  disabled?: boolean;
 }) {
   return (
     <Controller
@@ -70,7 +76,6 @@ function NumberInput({ form, name, id, placeholder, step, disabled }: {
           step={step}
           min={0}
           placeholder={placeholder}
-          disabled={disabled}
           value={Number.isFinite(field.value) ? field.value : ""}
           onChange={(e) => field.onChange(e.target.value === "" ? Number.NaN : Number(e.target.value))}
           onBlur={field.onBlur}
@@ -108,29 +113,22 @@ export function BasicsFields({ form }: { form: Form }) {
   );
 }
 
-export function EconomicsFields({ form, locked }: { form: Form; locked?: boolean }) {
+export function EconomicsFields({ form }: { form: Form }) {
   const { errors } = form.formState;
   return (
     <div className="space-y-4">
-      {locked && (
-        <div className="flex items-start gap-2 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 p-3 text-xs text-amber-800 dark:text-amber-300">
-          <Lock className="w-4 h-4 shrink-0 mt-0.5" />
-          Amounts, size and payout settings are locked once the first member is approved. You can still edit the name,
-          description and rules.
-        </div>
-      )}
       <Field id="pool-amount" label="Daily contribution (GH₵)" hint="Each member pays this every day." error={errors.contributionAmount?.message}>
-        <NumberInput form={form} name="contributionAmount" id="pool-amount" placeholder="20" step="0.01" disabled={locked} />
+        <NumberInput form={form} name="contributionAmount" id="pool-amount" placeholder="20" step="0.01" />
       </Field>
       <Field id="pool-members" label="Number of members" hint="Also the number of payouts." error={errors.maxMembers?.message}>
-        <NumberInput form={form} name="maxMembers" id="pool-members" placeholder="10" disabled={locked} />
+        <NumberInput form={form} name="maxMembers" id="pool-members" placeholder="10" />
       </Field>
 
       <Controller
         control={form.control}
         name="payoutIntervalDays"
         render={({ field }) => (
-          <fieldset className="space-y-1.5" disabled={locked}>
+          <fieldset className="space-y-1.5">
             <legend className="block text-xs font-bold text-[#0C0F14] dark:text-white mb-1.5">Payout every</legend>
             <div className="flex flex-wrap gap-2">
               {INTERVAL_OPTIONS.map((option) => (
@@ -163,7 +161,7 @@ export function EconomicsFields({ form, locked }: { form: Form; locked?: boolean
         control={form.control}
         name="payoutOrderType"
         render={({ field }) => (
-          <fieldset className="space-y-2" disabled={locked}>
+          <fieldset className="space-y-2">
             <legend className="block text-xs font-bold text-[#0C0F14] dark:text-white mb-1.5">Payout order</legend>
             {ORDER_TYPES.map((option) => (
               <label
@@ -172,8 +170,7 @@ export function EconomicsFields({ form, locked }: { form: Form; locked?: boolean
                   "flex items-start gap-3 rounded-xl border p-3 cursor-pointer",
                   field.value === option.value
                     ? "border-[#0D4F3C] bg-[#0D4F3C]/5 dark:border-[#156B53] dark:bg-[#156B53]/10"
-                    : "border-black/10 dark:border-white/10",
-                  locked && "cursor-not-allowed opacity-60"
+                    : "border-black/10 dark:border-white/10"
                 )}
               >
                 <input
@@ -193,6 +190,65 @@ export function EconomicsFields({ form, locked }: { form: Form; locked?: boolean
           </fieldset>
         )}
       />
+    </div>
+  );
+}
+
+/** Name and description: all a moderator can change after creation (GP-24). */
+export function EditableBasicsFields({ form, disabled }: { form: UseFormReturn<PoolEditValues>; disabled?: boolean }) {
+  const { errors } = form.formState;
+  return (
+    <div className="space-y-4">
+      <Field id="pool-name" label="Pool name" error={errors.name?.message}>
+        <input id="pool-name" {...form.register("name")} disabled={disabled} className={inputClass} />
+      </Field>
+      <Field id="pool-description" label="Description (optional)" hint="Who the pool is for." error={errors.description?.message}>
+        <Textarea
+          id="pool-description"
+          {...form.register("description")}
+          disabled={disabled}
+          rows={3}
+          className="rounded-xl bg-white dark:bg-[#0C0F14] border-black/10 dark:border-white/10 text-[#0C0F14] dark:text-white disabled:opacity-60"
+        />
+      </Field>
+    </div>
+  );
+}
+
+/**
+ * Late fee and lifelines are platform rules (GP-16), shown read-only. Pass the pool's actual
+ * values when known (preview / details); there is no user-facing policy endpoint, so before
+ * creation the rule is described without numbers rather than guessing them.
+ */
+export function PlatformRulesNotice({
+  latePenaltyRate,
+  contributionLifelines,
+  showLockedNote,
+}: {
+  latePenaltyRate?: number | null;
+  contributionLifelines?: number | null;
+  showLockedNote?: boolean;
+}) {
+  const copy = groupPoolCopy.platformRules;
+  const hasRate = typeof latePenaltyRate === "number" && Number.isFinite(latePenaltyRate);
+  const hasLifelines = typeof contributionLifelines === "number" && Number.isFinite(contributionLifelines);
+  return (
+    <div className="rounded-xl border border-black/10 dark:border-white/10 p-4 space-y-2" data-testid="platform-rules">
+      <p className="flex items-center gap-1.5 text-xs font-bold text-[#0C0F14] dark:text-white">
+        <ShieldCheck className="w-4 h-4 text-[#0D4F3C] dark:text-emerald-300" /> {copy.title}
+      </p>
+      <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">{copy.explainer}</p>
+      {(hasRate || hasLifelines) && (
+        <ul className="list-disc pl-5 space-y-0.5 text-xs text-[#0C0F14] dark:text-gray-200">
+          {hasRate && <li>{copy.lateFee(formatRate(latePenaltyRate))}</li>}
+          {hasLifelines && <li>{copy.lifelines(contributionLifelines)}</li>}
+        </ul>
+      )}
+      {showLockedNote && (
+        <p className="flex items-start gap-1.5 text-xs text-amber-800 dark:text-amber-300">
+          <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5" /> {copy.lockedAfterCreate}
+        </p>
+      )}
     </div>
   );
 }

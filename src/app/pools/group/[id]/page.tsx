@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CalendarDays, CheckCircle2, Info, Settings2, Users } from "lucide-react";
+import { CalendarDays, CheckCircle2, Flag, Info, Settings2, Users } from "lucide-react";
 import { useDatabaseUserId } from "@/hooks/use-database-user-id";
 import { useRefetchOnFocus, useVisiblePolling } from "@/hooks/use-refetch";
 import { usePoolService } from "@/services/poolService";
@@ -21,6 +21,9 @@ import { track } from "@/lib/analytics";
 import { needsMyResponse, swapSide } from "@/lib/groupPoolOrder";
 import { formatDate, formatGhs, memberName } from "@/lib/pool-format";
 import { resolveGroupPoolError } from "@/lib/groupPoolErrors";
+import { groupPoolCopy } from "@/lib/copy/groupPools";
+import { reinstatedMember, relockPlan } from "@/lib/groupPoolRelock";
+import { supportNewTicketHref } from "@/lib/support";
 import { PoolCycleHeroCard } from "@/components/pools/PoolCycleHeroCard";
 import { ContributionStatusCard } from "@/components/pools/ContributionStatusCard";
 import { MyContributionStatusCard } from "@/components/pools/MyContributionStatusCard";
@@ -36,6 +39,8 @@ import { RepayDrawer, type RepayTarget } from "@/components/group-pools/RepayDra
 import { PoolStatusChip } from "@/components/group-pools/PoolStatusChip";
 import { SwapRequestCard } from "@/components/group-pools/SwapCards";
 import { AcceptOrderBanner } from "@/components/group-pools/AcceptOrderBanner";
+import { RelockReserveCard } from "@/components/group-pools/RelockReserveCard";
+import { MovedToEndNotice } from "@/components/pools/MovedToEndNotice";
 import {
   GPCard,
   GPChip,
@@ -165,7 +170,9 @@ export default function GroupPoolPage() {
         right={manageButton}
         onBack={() => router.back()}
         orderBanner={
-          state.details?.payoutOrderType === "MANUAL" && !isModerator ? <AcceptOrderBanner poolId={poolId} userId={userId} /> : null
+          state.details?.payoutOrderType === "MANUAL" && !isModerator ? (
+            <AcceptOrderBanner poolId={poolId} userId={userId} deadline={state.details.orderAcceptanceDeadline} />
+          ) : null
         }
       />
     );
@@ -174,6 +181,9 @@ export default function GroupPoolPage() {
   const { active, transparency } = state;
   const myDebt = transparency?.debts.find((d) => d.isMe && d.amountOwed > 0);
   const pauseReason = active.pauseReason ?? transparency?.pauseReason ?? null;
+  const cycleDays = typeof state.details?.payoutIntervalDays === "number" ? state.details.payoutIntervalDays : undefined;
+  const reinstated = reinstatedMember(state.details, userId);
+  const plan = reinstated && state.details ? relockPlan(state.details, reinstated) : null;
 
   return (
     <main id="main-content" role="main" className="min-h-screen bg-[#FBF6EF] dark:bg-[#0C0F14] flex flex-col pb-36 font-sans">
@@ -191,6 +201,8 @@ export default function GroupPoolPage() {
 
       <div className="flex-1 px-5 max-w-xl mx-auto w-full space-y-4">
         {paused && <PausedBanner pauseReason={pauseReason} />}
+
+        {active.memberRisk?.status === "DEFAULTED" && <MovedToEndNotice />}
 
         {mySwaps.map((swap) => (
           <SwapRequestCard
@@ -213,7 +225,7 @@ export default function GroupPoolPage() {
         />
 
         <ContributionStatusCard
-          entries={currentCycleMemberStatuses(active)}
+          members={currentCycleMemberStatuses(active, cycleDays)}
           contributedCount={active.contributedCount}
           totalMembers={active.totalMembers}
         />
@@ -233,11 +245,23 @@ export default function GroupPoolPage() {
           />
         )}
 
+        {plan && (
+          <RelockReserveCard
+            poolId={poolId}
+            userId={userId}
+            plan={plan}
+            availableBalance={availableBalance}
+            onLocked={reload}
+          />
+        )}
+
         <PoolActivityTabs
-          completedCycles={groupCompletedCycles(active)}
+          completedCycles={groupCompletedCycles(active, cycleDays)}
           payouts={payoutRows(active)}
           payoutStatuses={payoutStatusMap(transparency)}
         />
+
+        <ReportProblemLink poolId={poolId} />
       </div>
 
       {active.myContribution && (
@@ -330,6 +354,8 @@ function FormingView({
           </div>
         </GPCard>
 
+        <ReportProblemLink poolId={joined.id} />
+
         {details?.rulesText && (
           <GPCard>
             <GPSectionTitle>Group rules</GPSectionTitle>
@@ -354,6 +380,18 @@ function FormingView({
         </div>
       </div>
     </main>
+  );
+}
+
+function ReportProblemLink({ poolId }: { poolId: string }) {
+  const router = useRouter();
+  return (
+    <button
+      onClick={() => router.push(supportNewTicketHref({ category: "DISPUTE", poolId }))}
+      className="w-full flex items-center justify-center gap-1.5 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 hover:text-[#0C0F14] dark:hover:text-white"
+    >
+      <Flag className="w-3.5 h-3.5" /> {groupPoolCopy.reportProblem}
+    </button>
   );
 }
 

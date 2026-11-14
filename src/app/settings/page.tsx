@@ -424,8 +424,8 @@ export default function Settings() {
           <SettingsRow
             icon={<Phone className="w-5 h-5" />}
             label="Contact Support"
-            subtitle="Live chat and compliance specialists"
-            onClick={() => router.push("/settings/contact")}
+            subtitle="Message our support team and follow your tickets"
+            onClick={() => router.push("/support")}
           />
           <SettingsRow
             icon={<AlertCircle className="w-5 h-5" />}

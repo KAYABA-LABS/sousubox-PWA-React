@@ -29,13 +29,15 @@ test.describe("Join a group pool by invite", () => {
     await expect(send).toBeDisabled();
 
     await page.getByLabel("I understand and agree.").click();
+    await expect(send).toBeDisabled();
+    await page.getByLabel(/Yes, charge me automatically/).click();
     await expect(send).toBeEnabled();
     await send.click();
 
     await expect(page.getByText(/Request sent to Ama/)).toBeVisible();
     await expect(page.getByText(/Request pending/)).toBeVisible();
     const requestCall = api.calls.find((c) => c.method === "POST" && /^\/groupPools\/requests\/[^/]+$/.test(c.path));
-    expect(requestCall?.body).toEqual({ code: "ABCD2345", debtVisibilityConsent: true });
+    expect(requestCall?.body).toEqual({ code: "ABCD2345", debtVisibilityConsent: true, autoChargeConsent: true });
   });
 
   test("unknown code shows an inline error", async ({ page }) => {

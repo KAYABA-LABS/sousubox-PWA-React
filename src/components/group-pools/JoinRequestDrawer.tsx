@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Eye } from "lucide-react";
+import { Eye, Wallet } from "lucide-react";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,6 +16,7 @@ export const NOTE_MAX_LENGTH = 500;
 
 export interface JoinRequestInput {
   acceptPayoutOrder: boolean;
+  autoChargeConsent: boolean;
   note: string;
 }
 
@@ -31,8 +32,9 @@ interface JoinRequestDrawerProps {
   onSubmit: (input: JoinRequestInput) => void;
 }
 
-export function canSubmitJoinRequest(consent: boolean, isManual: boolean, acceptOrder: boolean) {
-  return consent && (!isManual || acceptOrder);
+/** `autoCharge` is null until the user picks yes or no; the backend requires an explicit answer. */
+export function canSubmitJoinRequest(consent: boolean, isManual: boolean, acceptOrder: boolean, autoCharge: boolean | null) {
+  return consent && (!isManual || acceptOrder) && autoCharge !== null;
 }
 
 export function JoinRequestDrawer({
@@ -47,11 +49,12 @@ export function JoinRequestDrawer({
 }: JoinRequestDrawerProps) {
   const [consent, setConsent] = useState(false);
   const [acceptOrder, setAcceptOrder] = useState(false);
+  const [autoCharge, setAutoCharge] = useState<boolean | null>(null);
   const [note, setNote] = useState("");
 
   const isManual = pool.payoutOrderType === "MANUAL";
   const myPosition = pool.manualOrder.find((entry) => entry.user.id === myUserId)?.position ?? null;
-  const canSubmit = canSubmitJoinRequest(consent, isManual, acceptOrder);
+  const canSubmit = canSubmitJoinRequest(consent, isManual, acceptOrder, autoCharge);
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
@@ -77,12 +80,10 @@ export function JoinRequestDrawer({
                 <Eye className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
                 <div className="space-y-2">
                   <p className="text-sm font-bold text-[#0C0F14] dark:text-white">{groupPoolCopy.consent.heading}</p>
-                  <p className="text-xs text-gray-700 dark:text-gray-300 leading-relaxed">{groupPoolCopy.consent.summary}</p>
-                  {pool.debtVisibilityNotice && (
-                    <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed whitespace-pre-line">
-                      {pool.debtVisibilityNotice}
-                    </p>
-                  )}
+                  {/* The backend's notice is authoritative (it now mentions photos); local copy is only a fallback. */}
+                  <p className="text-xs text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-line">
+                    {pool.debtVisibilityNotice?.trim() || groupPoolCopy.consent.summary}
+                  </p>
                 </div>
               </div>
               <CheckRow
@@ -113,6 +114,12 @@ export function JoinRequestDrawer({
               </section>
             )}
 
+            <AutoChargeChoice
+              value={autoCharge}
+              onChange={setAutoCharge}
+              highlighted={errorCode === "AUTO_CHARGE_CHOICE_REQUIRED"}
+            />
+
             <section className="space-y-2">
               <label htmlFor="join-note" className="text-xs font-semibold text-gray-500 dark:text-gray-400">
                 Note to the moderator (optional)
@@ -139,7 +146,10 @@ export function JoinRequestDrawer({
             <GPPrimaryButton
               disabled={!canSubmit}
               loading={submitting}
-              onClick={() => onSubmit({ acceptPayoutOrder: isManual && acceptOrder, note: note.trim() })}
+              onClick={() =>
+                autoCharge !== null &&
+                onSubmit({ acceptPayoutOrder: isManual && acceptOrder, autoChargeConsent: autoCharge, note: note.trim() })
+              }
             >
               Send request
             </GPPrimaryButton>
@@ -173,5 +183,63 @@ function CheckRow({
         {label}
       </label>
     </div>
+  );
+}
+
+function AutoChargeChoice({
+  value,
+  onChange,
+  highlighted,
+}: {
+  value: boolean | null;
+  onChange: (value: boolean) => void;
+  highlighted: boolean;
+}) {
+  const copy = groupPoolCopy.autoCharge;
+  const options = [
+    { value: true, label: copy.yes, hint: copy.yesHint },
+    { value: false, label: copy.no, hint: copy.noHint },
+  ];
+  return (
+    <fieldset
+      className={cn(
+        "rounded-2xl border p-4 space-y-3",
+        highlighted ? "border-red-400 dark:border-red-500" : "border-black/[0.06] dark:border-white/10"
+      )}
+    >
+      <legend className="sr-only">{copy.question}</legend>
+      <div className="flex items-start gap-3">
+        <Wallet className="w-5 h-5 text-[#0D4F3C] dark:text-emerald-300 shrink-0 mt-0.5" />
+        <div className="space-y-1">
+          <p className="text-sm font-bold text-[#0C0F14] dark:text-white">{copy.question}</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">{copy.explainer}</p>
+        </div>
+      </div>
+      <div role="radiogroup" aria-label={copy.question} className="grid gap-2">
+        {options.map((option) => (
+          <label
+            key={String(option.value)}
+            className={cn(
+              "flex items-start gap-3 rounded-xl border p-3 cursor-pointer",
+              value === option.value
+                ? "border-[#0D4F3C] bg-[#0D4F3C]/5 dark:border-[#156B53] dark:bg-[#156B53]/10"
+                : "border-black/10 dark:border-white/10"
+            )}
+          >
+            <input
+              type="radio"
+              name="auto-charge"
+              checked={value === option.value}
+              onChange={() => onChange(option.value)}
+              className="mt-1 accent-[#0D4F3C]"
+            />
+            <span>
+              <span className="block text-sm font-semibold text-[#0C0F14] dark:text-white">{option.label}</span>
+              <span className="block text-xs text-gray-500 dark:text-gray-400 leading-relaxed">{option.hint}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
