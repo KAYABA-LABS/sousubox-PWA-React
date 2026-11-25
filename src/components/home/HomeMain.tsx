@@ -1,22 +1,18 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeftRight, BarChart3, ChevronRight, Download, PiggyBank, PlusCircle, ShieldAlert, UsersRound, type LucideIcon } from "lucide-react";
+import { BarChart3, ChevronRight, ShieldAlert, UsersRound, type LucideIcon } from "lucide-react";
 import { Card, EmptyNote, IconTile, LinkButton, SectionHeader, Skeleton, TextLink } from "@/components/ds";
 import { PoolFeatureCard } from "@/components/pools/PoolFeatureCard";
 import { SAVINGS_PRODUCTS, newPlanHref } from "@/lib/plans";
 import { greetingForNow } from "@/lib/format";
+import { INVEST_ENABLED } from "@/lib/features";
 import { BalanceCard } from "./BalanceCard";
 import type { HomeData } from "./useHomeData";
 
-const QUICK_ACTIONS: { title: string; subtitle: string; href: string; icon: LucideIcon }[] = [
-  { title: "Join a Pool", subtitle: "Find a susu group", href: "/pools?tab=discover", icon: PlusCircle },
-  { title: "Start Saving", subtitle: "Grow your money", href: newPlanHref(), icon: PiggyBank },
-  { title: "Send Money", subtitle: "To friends & family", href: "/transfer", icon: ArrowLeftRight },
-  { title: "Deposit", subtitle: "Fund your wallet", href: "/deposit", icon: Download },
-];
+type ActionTileProps = { title: string; subtitle: string; href: string; icon: LucideIcon };
 
 /** Compact action tile: icon, title, subtitle and chevron. */
-function ActionTile({ title, subtitle, href, icon }: (typeof QUICK_ACTIONS)[number]) {
+function ActionTile({ title, subtitle, href, icon }: ActionTileProps) {
   return (
     <Link
       href={href}
@@ -53,16 +49,16 @@ export function HomeMain({ data }: { data: HomeData }) {
   const firstName = data.profile?.firstName;
   return (
     <>
-      <section className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-        <div className="min-w-0">
+      <section className="relative flex flex-col gap-5 pb-2 md:flex-row md:items-center md:justify-between">
+        <div className="relative z-10 min-w-0 md:max-w-[calc(100%-13rem)]">
           <p className="text-[17px] font-semibold text-sb-brand-600">
             {greetingForNow()}
             {firstName ? `, ${firstName}` : ""} <span aria-hidden="true">👋</span>
           </p>
-          <h1 className="mt-2 text-[2.125rem] leading-[1.04] font-bold tracking-[-0.04em] text-sb-ink sm:text-[3.25rem]">
+          <h1 className="mt-2 text-[1.625rem] leading-[1.04] font-bold tracking-[-0.04em] text-sb-ink min-[375px]:text-[2.125rem] sm:text-[2.625rem] xl:text-[3.125rem]">
             Your money,
             <br />
-            beautifully <span className="text-sb-brand-600">organized.</span>
+            <span className="block whitespace-nowrap">beautifully <span className="text-sb-brand-600">organized.</span></span>
           </h1>
           <p className="mt-3 text-[17px] text-sb-ink-2">Save, grow and achieve more with sousubox.</p>
           <LinkButton href="/pools?tab=discover" size="md" trailingArrow className="mt-5">
@@ -75,19 +71,13 @@ export function HomeMain({ data }: { data: HomeData }) {
           width={324}
           height={264}
           priority
-          className="hidden w-[220px] shrink-0 mix-blend-multiply md:block lg:w-[240px] dark:hidden"
+          className="absolute -top-4 right-0 hidden w-[176px] shrink-0 mix-blend-multiply md:block md:w-[184px] lg:w-[192px] lg:-top-8 dark:hidden"
         />
       </section>
 
       {!data.isLoading && data.kycStatus !== "VERIFIED" && <KycPrompt />}
 
       <BalanceCard account={data.account} isLoading={data.isLoading} />
-
-      <nav aria-label="Quick actions" className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
-        {QUICK_ACTIONS.map((action) => (
-          <ActionTile key={action.title} {...action} />
-        ))}
-      </nav>
 
       <section className="flex flex-col gap-4">
         <SectionHeader icon={UsersRound} title="Popular Pools" action={<TextLink href="/pools?tab=discover">See all</TextLink>} />
@@ -110,18 +100,27 @@ export function HomeMain({ data }: { data: HomeData }) {
       </section>
 
       <section className="flex flex-col gap-4">
-        <SectionHeader icon={BarChart3} title="Your Savings" action={<TextLink href="/plans">See all</TextLink>} />
-        <div className="grid gap-3 sm:grid-cols-3">
-          {SAVINGS_PRODUCTS.slice(0, 3).map((product) => (
-            <ActionTile
-              key={product.planId}
-              title={product.name}
-              subtitle={product.tagline}
-              href={newPlanHref(product.planId)}
-              icon={product.icon}
-            />
-          ))}
-        </div>
+        <SectionHeader icon={BarChart3} title="Your Savings" action={INVEST_ENABLED ? <TextLink href="/plans">See all</TextLink> : undefined} />
+        {INVEST_ENABLED ? (
+          <div className="grid gap-3 sm:grid-cols-3">
+            {SAVINGS_PRODUCTS.slice(0, 3).map((product) => (
+              <ActionTile
+                key={product.planId}
+                title={product.name}
+                subtitle={product.tagline}
+                href={newPlanHref(product.planId)}
+                icon={product.icon}
+              />
+            ))}
+          </div>
+        ) : (
+          <Card className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <EmptyNote>Personal plans are being prepared. Save together by joining a circle.</EmptyNote>
+            <Link href="/pools?tab=discover" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-[14px] font-semibold text-sb-brand-700 hover:bg-sb-tint focus-visible:outline-2 focus-visible:outline-sb-brand-600">
+              Explore pools <ChevronRight aria-hidden="true" className="size-4" />
+            </Link>
+          </Card>
+        )}
       </section>
     </>
   );

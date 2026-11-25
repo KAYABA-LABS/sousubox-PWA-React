@@ -6,7 +6,7 @@ import { CheckCircle2, Circle, Crown, LifeBuoy, Pencil, ShieldCheck, UserRound, 
 import { Badge, Card, CardHeader, HeroCard, InitialsAvatar, LinkButton, ListRow, Skeleton } from "@/components/ds";
 import { AppShell } from "@/components/shell/AppShell";
 import { humanizeEnum, initialsOf } from "@/lib/format";
-import { InviteCard, ReputationCard } from "./ProfileExtras";
+import { InviteCard, ReferralHistoryPanel, ReputationCard } from "./ProfileExtras";
 import { maskTail, networkName, useAccountData, type AccountData } from "./useAccountData";
 
 const KYC_LABELS: Record<string, string> = {
@@ -128,6 +128,7 @@ export function ProfileScreen() {
   return (
     <AppShell rail={rail}>
       <ProfileHeader data={data} />
+      <ReferralHistoryPanel />
       <div className="grid gap-5 md:grid-cols-2">
         <RowsCard icon={UserRound} title="Personal information">
           <ListRow label="Phone" value={p?.phoneNumber ? maskTail(p.phoneNumber) : "—"} href="/settings/change-phone" />

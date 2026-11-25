@@ -23,18 +23,15 @@ function CircleAction({ href, label, icon: Icon }: { href: string; label: string
   );
 }
 
-/** One line of the balance breakdown, with a proportional bar. */
-function BreakdownRow({ label, amount, total, tone }: { label: string; amount: number; total: number; tone: string }) {
-  const pct = total > 0 ? Math.max(2, (amount / total) * 100) : 0;
+/** A labeled pocket in the account breakdown. */
+function MoneyPocket({ label, amount, tone }: { label: string; amount: number; tone: string }) {
   return (
-    <div>
-      <div className="flex items-baseline justify-between gap-3 text-[13px]">
-        <span className="text-white/70">{label}</span>
-        <span className="font-semibold text-white tabular">{formatGHS(amount)}</span>
-      </div>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
-        <div className={`h-full rounded-full ${tone}`} style={{ width: `${amount > 0 ? pct : 0}%` }} />
-      </div>
+    <div className="min-w-0">
+      <p className="flex items-center gap-2 text-[12px] text-white/75">
+        <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${tone}`} />
+        <span className="truncate">{label}</span>
+      </p>
+      <p className="mt-1 text-[13px] font-semibold text-white tabular">{formatGHS(amount)}</p>
     </div>
   );
 }
@@ -44,7 +41,6 @@ export function BalanceCard({ account, isLoading }: BalanceCardProps) {
   const available = Number(account?.availableBalance ?? 0);
   const locked = Number(account?.lockedBalance ?? 0);
   const owed = Number(account?.amountOwedBalance ?? 0);
-  const total = available + locked + owed;
 
   return (
     <section aria-labelledby="balance-label" className="grid gap-8 rounded-sb-hero bg-sb-hero p-6 text-white shadow-sb-pop sm:p-7 md:grid-cols-[1fr_1fr]">
@@ -69,10 +65,38 @@ export function BalanceCard({ account, isLoading }: BalanceCardProps) {
       </div>
 
       <div className="flex flex-col justify-center gap-5 md:border-l md:border-white/10 md:pl-8">
-        <p className="text-[14px] text-white/85">Where your money is</p>
-        <BreakdownRow label="Available" amount={available} total={total} tone="bg-sb-brand-400" />
-        <BreakdownRow label="Locked in pools & plans" amount={locked} total={total} tone="bg-sb-brand-300" />
-        <BreakdownRow label="Owed to pools" amount={owed} total={total} tone="bg-sb-gold" />
+        <p className="text-[14px] text-white/85">Money at a glance</p>
+        {isLoading ? (
+          <>
+            <Skeleton className="h-2.5 w-full rounded-full bg-white/10" />
+            <div className="grid grid-cols-2 gap-4">
+              <Skeleton className="h-10 bg-white/10" />
+              <Skeleton className="h-10 bg-white/10" />
+            </div>
+          </>
+        ) : (
+          <>
+            <div
+              role="img"
+              aria-label={`Available ${formatGHS(available)}; locked in pools and plans ${formatGHS(locked)}`}
+              className="flex h-2.5 overflow-hidden rounded-full bg-white/10"
+            >
+              <span className="bg-sb-brand-300" style={{ width: `${available + locked > 0 ? (available / (available + locked)) * 100 : 0}%` }} />
+              <span className="bg-sb-brand-500" style={{ width: `${available + locked > 0 ? (locked / (available + locked)) * 100 : 0}%` }} />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <MoneyPocket label="Available" amount={available} tone="bg-sb-brand-300" />
+              <MoneyPocket label="In pools & plans" amount={locked} tone="bg-sb-brand-500" />
+            </div>
+            <div className="flex items-center justify-between gap-3 border-t border-white/15 pt-3">
+              <p className="flex items-center gap-2 text-[12px] text-white/75">
+                <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-sb-gold" />
+                Owed to pools
+              </p>
+              <p className="text-[13px] font-semibold text-white tabular">{formatGHS(owed)}</p>
+            </div>
+          </>
+        )}
       </div>
     </section>
   );

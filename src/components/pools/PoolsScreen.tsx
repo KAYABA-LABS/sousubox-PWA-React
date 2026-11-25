@@ -9,6 +9,7 @@ import { PoolDetailModal } from "@/components/PoolDetailModal";
 import { ActivePoolCard, JoinedPoolCard } from "./MyPoolCards";
 import { PoolFeatureCard } from "./PoolFeatureCard";
 import { PoolsRail } from "./PoolsRail";
+import { GroupPoolInvitePreview } from "./GroupPoolInvitePreview";
 import { usePoolsData } from "./usePoolsData";
 
 type Tab = "mine" | "discover";
@@ -77,6 +78,7 @@ export function PoolsScreen() {
           { value: "discover", label: "Discover" },
         ]}
       />
+      <GroupPoolInvitePreview />
       {query && (
         <p className="text-[14px] text-sb-ink-2">
           Showing pools matching “{params.get("q")}”.{" "}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowUp, History, TrendingUp, Zap } from "lucide-react";
 import { Card, CardHeader, EmptyNote, HeroCard, IconTile, LinkButton, ProTipCard, Skeleton, TextLink } from "@/components/ds";
 import { formatSignedGHS } from "@/lib/format";
+import { INVEST_ENABLED } from "@/lib/features";
 import { newPlanHref } from "@/lib/plans";
 import type { HomeData } from "./useHomeData";
 
@@ -48,27 +49,35 @@ function RecentActivity({ data }: { data: HomeData }) {
 export function HomeRail({ data }: { data: HomeData }) {
   return (
     <>
-      <HeroCard
-        icon={Zap}
-        eyebrow="Quick Actions"
-        title="Ready to save more?"
-        corner={
-          <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-full bg-white/10 text-sb-brand-300">
-            <TrendingUp className="size-4" strokeWidth={1.75} />
-          </span>
-        }
-        action={
-          <LinkButton href={newPlanHref()} variant="light" size="lg" trailingArrow className="w-full">
-            Create Plan
-          </LinkButton>
-        }
-      >
-        Start a new savings plan today and build a better future.
-      </HeroCard>
+      {INVEST_ENABLED ? (
+        <>
+          <HeroCard
+            icon={Zap}
+            eyebrow="Quick Actions"
+            title="Ready to save more?"
+            corner={
+              <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-full bg-white/10 text-sb-brand-300">
+                <TrendingUp className="size-4" strokeWidth={1.75} />
+              </span>
+            }
+            action={
+              <LinkButton href={newPlanHref()} variant="light" size="lg" trailingArrow className="w-full">
+                Create Plan
+              </LinkButton>
+            }
+          >
+            Start a new savings plan today and build a better future.
+          </HeroCard>
+          <ProTipCard href={`${newPlanHref("auto")}`} cta="Set it up" tall>
+            Set up auto-save to grow your savings effortlessly.
+          </ProTipCard>
+        </>
+      ) : (
+        <HeroCard icon={Zap} eyebrow="Quick Actions" title="Save with your community">
+          Find a circle and build your savings together.
+        </HeroCard>
+      )}
       <RecentActivity data={data} />
-      <ProTipCard href={`${newPlanHref("auto")}`} cta="Set it up" tall>
-        Set up auto-save to grow your savings effortlessly.
-      </ProTipCard>
     </>
   );
 }
