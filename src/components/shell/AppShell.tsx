@@ -10,7 +10,7 @@ import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 
 /** Bottom tab bar replacing the sidebar on small screens. */
-function MobileNav() {
+export function MobileNav() {
   const active = activeNavId(usePathname());
   return (
     <nav

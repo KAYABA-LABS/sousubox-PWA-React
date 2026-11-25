@@ -61,18 +61,18 @@ function ThemeSwitch() {
 /** "Protected & trusted" reassurance card pinned above the theme switch. */
 function TrustCard() {
   return (
-    <div className="relative overflow-hidden rounded-sb-card bg-sb-hero p-5 text-white">
+    <div className="relative overflow-hidden rounded-sb-card bg-sb-hero p-4 text-white lg:min-h-[184px]">
       <div className="flex items-start justify-between">
-        <span aria-hidden="true" className="flex size-11 items-center justify-center rounded-xl bg-white/10 text-sb-brand-300">
-          <ShieldCheck className="size-5" strokeWidth={1.75} />
+        <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-lg bg-white/10 text-sb-brand-300">
+          <ShieldCheck className="size-[18px]" strokeWidth={1.75} />
         </span>
-        <Sparkles aria-hidden="true" className="size-5 text-sb-gold" strokeWidth={1.75} />
+        <Sparkles aria-hidden="true" className="size-4 text-sb-gold" strokeWidth={1.75} />
       </div>
-      <p className="mt-4 text-[17px] font-semibold">Protected &amp; trusted</p>
-      <p className="mt-1.5 text-[13px] leading-relaxed text-white/75">
+      <p className="mt-3 text-[12px] font-semibold leading-4">Protected &amp; trusted</p>
+      <p className="mt-2 text-[10px] leading-[1.3] text-white/75">
         Every contribution is held safely and every pool rule is visible to members.
       </p>
-      <LinkButton href="/learn-more" variant="ghostOnHero" size="sm" trailingArrow className="mt-4">
+      <LinkButton href="/learn-more" variant="ghostOnHero" size="sm" trailingArrow className="mt-3 h-8 px-3 text-[10px]">
         Learn more
       </LinkButton>
     </div>
