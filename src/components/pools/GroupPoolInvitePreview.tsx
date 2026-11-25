@@ -1,20 +1,17 @@
 /*
- * Direction: extend the existing Pools experience, not a new visual system. Keep
- * invite lookup low-friction and read-only; put costs, payout terms, rules, and
- * default visibility before any future consent or membership step. Use existing
- * Sousubox tokens and components; keep the disclosure responsive and scannable.
+ * Extend the existing Pools experience with an explicit consent and join request
+ * step after invite preview. Costs and rules stay visible before submission.
  */
-
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { Ticket } from "lucide-react";
 import { Badge, Button, Card } from "@/components/ds";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { ApiError, type GroupPoolJoinRequestStatus, type GroupPoolPreview } from "@/lib/api";
-import { formatGHS, humanizeEnum } from "@/lib/format";
 import { groupPoolService } from "@/services/groupPoolService";
+import { formatGHS, humanizeEnum } from "@/lib/format";
 
 const REQUEST_STATUS: Record<GroupPoolJoinRequestStatus, { label: string; tone: "success" | "warning" | "neutral" | "danger" }> = {
   PENDING: { label: "Pending review", tone: "warning" },
@@ -35,8 +32,45 @@ function PreviewTerm({ label, children }: { label: string; children: ReactNode }
   );
 }
 
-function PoolPreviewDetails({ pool }: { pool: GroupPoolPreview }) {
-  const request = pool.myRequest ? REQUEST_STATUS[pool.myRequest.status] : null;
+function PoolPreviewDetails({ pool, code, userId, onRequestSent }: { pool: GroupPoolPreview; code: string; userId: string; onRequestSent: () => void }) {
+  const [currentRequest, setCurrentRequest] = useState(pool.myRequest);
+  const request = currentRequest ? REQUEST_STATUS[currentRequest.status] : null;
+  const [debtConsent, setDebtConsent] = useState(false);
+  const [autoChargeChoice, setAutoChargeChoice] = useState<"" | "yes" | "no">("");
+  const [acceptPayoutOrder, setAcceptPayoutOrder] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitMessage, setSubmitMessage] = useState<string | null>(null);
+  const canRequest = !currentRequest || currentRequest.status === "CANCELLED" || currentRequest.status === "EXPIRED";
+  const manualOrderRequired = pool.payoutOrderType === "MANUAL";
+
+  const submitRequest = async () => {
+    if (!debtConsent || autoChargeChoice === "" || (manualOrderRequired && !acceptPayoutOrder)) return;
+    setIsSubmitting(true);
+    setSubmitError(null);
+    setSubmitMessage(null);
+    try {
+      const result = await groupPoolService.requestToJoinGroupPool(userId, {
+        code,
+        debtVisibilityConsent: true,
+        autoChargeConsent: autoChargeChoice === "yes",
+        ...(manualOrderRequired ? { acceptPayoutOrder: true } : {}),
+      });
+      setCurrentRequest({ id: result.id, status: result.status, createdAt: result.createdAt, expiresAt: result.expiresAt });
+      setSubmitMessage(`Request sent. Current status: ${REQUEST_STATUS[result.status].label}.`);
+      onRequestSent();
+    } catch (cause) {
+      const error = cause instanceof ApiError ? cause : null;
+      setSubmitError(error?.code === "INSUFFICIENT_FUNDS"
+        ? `You need ${formatGHS(pool.joinAmount)} available in checking to request membership.`
+        : error?.code === "REQUEST_ALREADY_OPEN" ? "You already have an open request for this pool. Refresh your requests to see its status."
+          : error?.code === "REQUEST_REJECTED" ? "Your earlier request was declined. The backend does not allow a new request for this pool."
+            : error?.code === "MODERATOR_OWN_POOL" ? "You moderate this pool and cannot join your own pool."
+              : error?.message || "We could not send your request. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <div className="mt-6 border-t border-sb-line pt-5" aria-live="polite">
@@ -103,29 +137,57 @@ function PoolPreviewDetails({ pool }: { pool: GroupPoolPreview }) {
         <p className="mt-1 text-[13px] leading-relaxed text-sb-ink-2">{pool.debtVisibilityNotice}</p>
       </div>
 
-      {request && pool.myRequest && (
+      {request && currentRequest && (
         <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-sb-line pt-4">
           <span className="text-[14px] text-sb-ink-2">Your request:</span>
           <Badge tone={request.tone}>{request.label}</Badge>
         </div>
       )}
 
-      <p className="mt-5 border-t border-sb-line pt-4 text-[13px] leading-relaxed text-sb-ink-2">
-        Preview only. Join requests and other pool actions are unavailable here until account security is confirmed.
-      </p>
+      {canRequest ? (
+        <div className="mt-5 border-t border-sb-line pt-4">
+          <h4 className="text-[15px] font-semibold text-sb-ink">Request to join</h4>
+          <p className="mt-1 text-[13px] leading-relaxed text-sb-ink-2">Sending a request does not charge you. If approved, the pool charges {formatGHS(pool.joinAmount)} from available checking balance when you are seated.</p>
+          <label className="mt-4 flex items-start gap-3 text-[13px] leading-relaxed text-sb-ink">
+            <input type="checkbox" checked={debtConsent} onChange={(event) => setDebtConsent(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-sb-brand-600" />
+            <span>I understand that if I default, my name, profile photo, amount owed, missed days and repayments may be visible to pool members as described above. I consent to this disclosure.</span>
+          </label>
+          <fieldset className="mt-4">
+            <legend className="text-[13px] font-semibold text-sb-ink">If approval happens before my funds are ready, may the app automatically charge the joining amount once my available balance is sufficient?</legend>
+            <div className="mt-2 flex flex-wrap gap-3 text-[13px] text-sb-ink">
+              <label className="flex items-center gap-2"><input type="radio" name="group-pool-auto-charge" value="yes" checked={autoChargeChoice === "yes"} onChange={() => setAutoChargeChoice("yes")} className="size-4 accent-sb-brand-600" />Yes, charge automatically</label>
+              <label className="flex items-center gap-2"><input type="radio" name="group-pool-auto-charge" value="no" checked={autoChargeChoice === "no"} onChange={() => setAutoChargeChoice("no")} className="size-4 accent-sb-brand-600" />No, I will complete joining myself</label>
+            </div>
+          </fieldset>
+          {manualOrderRequired && (
+            <label className="mt-4 flex items-start gap-3 text-[13px] leading-relaxed text-sb-ink">
+              <input type="checkbox" checked={acceptPayoutOrder} onChange={(event) => setAcceptPayoutOrder(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-sb-brand-600" />
+              <span>I have reviewed and accept the current manual payout order shown above.</span>
+            </label>
+          )}
+          {submitError && <p className="mt-3 text-[13px] text-sb-danger" role="alert">{submitError}</p>}
+          {submitMessage && <p className="mt-3 text-[13px] text-sb-brand-700" role="status">{submitMessage}</p>}
+          <Button size="md" className="mt-4 w-full sm:w-auto" onClick={() => void submitRequest()} disabled={!debtConsent || autoChargeChoice === "" || (manualOrderRequired && !acceptPayoutOrder) || isSubmitting || pool.spotsRemaining <= 0}>
+            {isSubmitting ? "Sending request…" : "Send join request"}
+          </Button>
+          {pool.spotsRemaining <= 0 && <p className="mt-2 text-[13px] text-sb-ink-2">This pool has no open places, so a request cannot currently be sent.</p>}
+        </div>
+      ) : (
+        <p className="mt-5 border-t border-sb-line pt-4 text-[13px] leading-relaxed text-sb-ink-2">This pool already has a {request?.label.toLowerCase() ?? "handled"} request. Review its status in Group pool activity below.</p>
+      )}
     </div>
   );
 }
 
-/** Read-only invite lookup. Join and financial actions remain deliberately absent. */
-export function GroupPoolInvitePreview() {
+/** Invite-code preview followed by an explicit, consent-based join request. */
+export function GroupPoolInvitePreview({ onRequestSubmitted }: { onRequestSubmitted: () => void }) {
   const { userId, isLoaded: authLoaded } = useAuth();
   const { dbUserId, isLoaded: userLoaded } = useCurrentUser();
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
   const [pool, setPool] = useState<GroupPoolPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -135,6 +197,17 @@ export function GroupPoolInvitePreview() {
   const hasAccountIdentity = authLoaded && userLoaded && Boolean(
     (userId && dbUserId) || process.env.NEXT_PUBLIC_DEV_BYPASS === "true",
   );
+
+  const refreshGroupPreview = useCallback(async () => {
+    setRefreshKey((key) => key + 1);
+    onRequestSubmitted();
+    if (!dbUserId || !code) return;
+    try {
+      setPool(await groupPoolService.previewGroupPool(dbUserId, code));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "We couldn't refresh this invite.");
+    }
+  }, [code, dbUserId, onRequestSubmitted]);
 
   const previewInvite = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -182,7 +255,7 @@ export function GroupPoolInvitePreview() {
         <Card id="group-pool-invite-preview" className="mt-4">
           <h2 id="invite-preview-title" className="text-[18px] font-semibold text-sb-ink">Preview a pool invite</h2>
           <p className="mt-1 max-w-[65ch] text-[14px] leading-relaxed text-sb-ink-2">
-            Enter the 8-character code you received to review the pool&apos;s contribution, payout and rules. This won&apos;t send a join request.
+            Enter the 8-character code you received to review the pool&apos;s contribution, payout and rules before requesting membership.
           </p>
 
           <form className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center" onSubmit={previewInvite}>
@@ -227,7 +300,7 @@ export function GroupPoolInvitePreview() {
           ) : null}
           {isLoading && <p className="mt-4 text-[13px] text-sb-ink-2" role="status">Looking up this invite…</p>}
           {error && <p className="mt-4 text-[13px] text-sb-danger" role="alert">{error}</p>}
-          {pool && <PoolPreviewDetails pool={pool} />}
+          {pool && <PoolPreviewDetails key={`${pool.id}-${pool.myRequest?.id ?? "new"}-${pool.myRequest?.status ?? "none"}-${refreshKey}`} pool={pool} code={code} userId={dbUserId || ""} onRequestSent={() => { void refreshGroupPreview(); }} />}
         </Card>
       )}
     </section>

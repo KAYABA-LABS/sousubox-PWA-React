@@ -368,7 +368,7 @@ export default function SignUpPageContent() {
       username: username.trim(),
       email: email.trim(),
       dateOfBirth: new Date(dateOfBirth + "T00:00:00Z").toISOString(),
-      ...(referralCode.trim() && { referralCode: referralCode.trim() }),
+      ...(referralCode.trim() && { referralCode: referralCode.trim().toUpperCase() }),
     });
 
     console.log("Updating Clerk profile...");

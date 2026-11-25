@@ -57,7 +57,7 @@ const DESTINATIONS: Partial<Record<NotificationTarget, (params: Record<string, s
   REFERRALS: () => "/profile",
   FOLLOWERS: () => "/profile",
   NOTIFICATIONS: () => "/inbox",
-  SUPPORT_TICKET: () => "/settings/contact",
+  SUPPORT_TICKET: (params) => params.ticketId ? `/support/${encodeURIComponent(params.ticketId)}` : "/support",
 };
 
 function formatTimeAgo(timestamp: string): string {

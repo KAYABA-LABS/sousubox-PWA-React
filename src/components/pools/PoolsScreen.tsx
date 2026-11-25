@@ -10,6 +10,7 @@ import { ActivePoolCard, JoinedPoolCard } from "./MyPoolCards";
 import { PoolFeatureCard } from "./PoolFeatureCard";
 import { PoolsRail } from "./PoolsRail";
 import { GroupPoolInvitePreview } from "./GroupPoolInvitePreview";
+import { GroupPoolMemberWorkspace } from "./GroupPoolMemberWorkspace";
 import { usePoolsData } from "./usePoolsData";
 
 type Tab = "mine" | "discover";
@@ -30,6 +31,7 @@ export function PoolsScreen() {
   const router = useRouter();
   const params = useSearchParams();
   const pools = usePoolsData();
+  const [groupPoolRefreshKey, setGroupPoolRefreshKey] = useState(0);
   const [tab, setTab] = useState<Tab>(params.get("tab") === "discover" ? "discover" : "mine");
   const query = (params.get("q") ?? "").trim().toLowerCase();
   const deepLinkedPool = params.get("pool");
@@ -78,7 +80,8 @@ export function PoolsScreen() {
           { value: "discover", label: "Discover" },
         ]}
       />
-      <GroupPoolInvitePreview />
+      <GroupPoolInvitePreview onRequestSubmitted={() => setGroupPoolRefreshKey((key) => key + 1)} />
+      <GroupPoolMemberWorkspace refreshKey={groupPoolRefreshKey} onRequestChanged={() => setGroupPoolRefreshKey((key) => key + 1)} />
       {query && (
         <p className="text-[14px] text-sb-ink-2">
           Showing pools matching “{params.get("q")}”.{" "}

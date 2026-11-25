@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { useAuth } from "@clerk/nextjs";
@@ -19,11 +19,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 
-const PLANS: Record<string, { name: string; shortName: string; color: string; gradientFrom: string; gradientTo: string; icon: React.ElementType; minAmount: number; rate: number }> = {
-  flex: { name: "Flex Save", shortName: "Flex", color: "#009961", gradientFrom: "#00B377", gradientTo: "#00874E", icon: Leaf, minAmount: 50, rate: 9.8 },
-  fixed: { name: "Fixed Savings", shortName: "Fixed", color: "#4A80F0", gradientFrom: "#5B8FF9", gradientTo: "#2C5FD4", icon: Lock, minAmount: 100, rate: 14.5 },
-  goal: { name: "Goal Booster", shortName: "Goal", color: "#F59E0B", gradientFrom: "#FBBF24", gradientTo: "#D97706", icon: Target, minAmount: 50, rate: 11.0 },
-  auto: { name: "Auto Save Plan", shortName: "Auto", color: "#7C3AED", gradientFrom: "#8B5CF6", gradientTo: "#6D28D9", icon: RefreshCw, minAmount: 20, rate: 10.5 },
+const PLANS: Record<string, { name: string; shortName: string; color: string; gradientFrom: string; gradientTo: string; icon: React.ElementType; instrumentType: "FLEXIBLE_SAVINGS" | "TIMELOCK_VAULT" | "TARGET_FUND" | "AUTOSAVE"; minAmount: number; rate: null }> = {
+  flex: { name: "Flex Save", shortName: "Flex", color: "#009961", gradientFrom: "#00B377", gradientTo: "#00874E", icon: Leaf, instrumentType: "FLEXIBLE_SAVINGS", minAmount: 1, rate: null },
+  fixed: { name: "Fixed Savings", shortName: "Fixed", color: "#4A80F0", gradientFrom: "#5B8FF9", gradientTo: "#2C5FD4", icon: Lock, instrumentType: "TIMELOCK_VAULT", minAmount: 1, rate: null },
+  goal: { name: "Goal Booster", shortName: "Goal", color: "#F59E0B", gradientFrom: "#FBBF24", gradientTo: "#D97706", icon: Target, instrumentType: "TARGET_FUND", minAmount: 1, rate: null },
+  auto: { name: "Auto Save Plan", shortName: "Auto", color: "#7C3AED", gradientFrom: "#8B5CF6", gradientTo: "#6D28D9", icon: RefreshCw, instrumentType: "AUTOSAVE", minAmount: 1, rate: null },
 };
 
 const FREQUENCIES = ["DAILY", "WEEKLY", "BI_WEEKLY", "MONTHLY"];
@@ -49,12 +49,7 @@ export default function PlanSetupPage() {
   const numericAmount = parseFloat(amount) || 0;
   const numericTarget = parseFloat(targetAmount) || 0;
 
-  const projectedReturn = useMemo(() => {
-    if (!numericAmount) return null;
-    const months = 12;
-    const earned = numericAmount * (plan.rate / 100) * (months / 12);
-    return { earned: earned.toFixed(2), total: (numericAmount + earned).toFixed(2) };
-  }, [numericAmount, plan.rate]);
+  const projectedReturn = null;
 
   const canSubmit = name.trim() && numericAmount >= plan.minAmount && (userId || isDevMode());
 
@@ -64,8 +59,6 @@ export default function PlanSetupPage() {
     setError("");
 
     try {
-      const instrumentId = `pending_${Date.now()}`;
-
       const baseData = {
         name: name.trim(),
         targetAmount: numericTarget || numericAmount * 10,
@@ -74,51 +67,22 @@ export default function PlanSetupPage() {
         startDate: new Date().toISOString().split("T")[0],
       };
 
-      switch (planId) {
-        case "flex":
-          await savingsService.activateFlexibleSavings(userId || "", instrumentId, {
-            ...baseData,
-            configuration: {
-              maxWithdrawalsPerMonth: 3,
-              emergencyWithdrawalLimit: numericAmount * 0.5,
-              emergencyWithdrawalFee: 0.05,
-              minimumBalance: 0,
-            },
-          });
-          break;
-        case "fixed":
-          await savingsService.activateTimeLock(userId || "", instrumentId, {
-            ...baseData,
-            configuration: {
-              lockPeriodDays: 365,
-              earlyWithdrawalPenalty: 0.1,
-              allowPartialLocks: false,
-            },
-          });
-          break;
-        case "goal":
-          await savingsService.activateTargetFund(userId || "", instrumentId, {
-            ...baseData,
-            targetDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
-            configuration: {
-              allowPartialWithdrawal: false,
-            },
-          });
-          break;
-        case "auto":
-          await savingsService.activateAutoSave(userId || "", instrumentId, {
-            ...baseData,
-            configuration: {
-              deductionSource: "SAVINGS_ACCOUNT",
-              minimumBalance: 0,
-              contributionDay: new Date().getDate(),
-            },
-          });
-          break;
-      }
+      const activationData = {
+        ...baseData,
+        ...(planId === "goal" ? { targetDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split("T")[0] } : {}),
+        configuration: planId === "flex"
+          ? { maxWithdrawalsPerMonth: 3, emergencyWithdrawalLimit: numericAmount * 0.5, emergencyWithdrawalFee: 0.05, minimumBalance: 0 }
+          : planId === "fixed"
+            ? { lockPeriodDays: 365, earlyWithdrawalPenalty: 0.1, allowPartialLocks: false }
+            : planId === "goal"
+              ? { allowPartialWithdrawal: false }
+              : { deductionSource: "SAVINGS_ACCOUNT", minimumBalance: 0, contributionDay: new Date().getDate() },
+      };
+
+      await savingsService.activatePlan(userId || "", plan.instrumentType, activationData);
 
       setIsSuccess(true);
-      toast.success("Plan created successfully");
+      toast.success("Plan activated successfully");
       setTimeout(() => router.push("/invest"), 2000);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Failed to create plan. Please try again.";
@@ -140,9 +104,9 @@ export default function PlanSetupPage() {
         >
           <CheckCircle2 className="w-10 h-10" style={{ color: plan.color }} />
         </motion.div>
-        <h1 className="text-2xl font-bold text-sb-ink mb-2">Plan Created!</h1>
+        <h1 className="text-2xl font-bold text-sb-ink mb-2">Plan Activated</h1>
         <p className="text-sm text-sb-ink-2 text-center">
-          Your {plan.name} plan is now active.
+          Your {plan.name} instrument is active. Automatic contributions are not enabled by the backend yet.
         </p>
       </main>
     );
@@ -309,7 +273,7 @@ export default function PlanSetupPage() {
           {isSubmitting ? (
             <Loader2 className="w-5 h-5 animate-spin" />
           ) : (
-            "Create Plan"
+            "Activate Plan"
           )}
         </Button>
       </div>

@@ -3,31 +3,19 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import {
-  User,
-  Mail,
-  Phone,
-  Calendar,
-  MapPin,
-  ArrowLeft,
-  Save,
-  Check,
-  Loader2,
-  Lock,
-} from "lucide-react";
+import { Calendar, ArrowLeft, Save, Check, Loader2 } from "lucide-react";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { isDevMode } from "@/lib/dev";
 import { useUserService } from "@/services/userService";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
 export default function ProfileSettings() {
   const router = useRouter();
-  const { userId, isLoaded } = useAuth();
+  const { isLoaded, userId } = useAuth();
   const { user } = useUser();
   const databaseUserId =typeof user?.unsafeMetadata?.userId === "string" ? user.unsafeMetadata.userId : null;
   const userService = useUserService();
@@ -35,14 +23,12 @@ export default function ProfileSettings() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
-  // Form Fields
   const [fullName, setFullName] = useState("");
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
-  const [dateOfBirth, setDateOfBirth] = useState("");
-
   useEffect(() => {
     if (!isLoaded) return;
     if (!databaseUserId && !isDevMode()) {
@@ -50,49 +36,30 @@ export default function ProfileSettings() {
       return;
     }
 
-    console.log("User ID:", userId);
-    console.log("Database User ID:", databaseUserId);
+
+
+    setIsLoading(true);
+    setLoadError(null);
+    let cancelled = false;
 
     const loadProfileData = async () => {
       try {
-        if (databaseUserId || isDevMode()) {
-          const profile = await userService.getUserProfile(databaseUserId || "");
-
-          const backendName = [profile.firstName, profile.lastName].filter(Boolean).join(" ");
-          setFullName(backendName || (user ? [user.firstName, user.lastName].filter(Boolean).join(" ") : ""));
-          setEmail(profile.email || user?.emailAddresses?.[0]?.emailAddress || "");
-          setPhone(profile.phoneNumber || user?.phoneNumbers?.[0]?.phoneNumber || "");
-          setDateOfBirth(profile.dateOfBirth || "");
-
-          if (profile.address) {
-            if (typeof profile.address === "object") {
-              setAddress(profile.address.street || "");
-            } else {
-              try {
-                const parsed = JSON.parse(profile.address);
-                setAddress(parsed.street || profile.address);
-              } catch {
-                setAddress(profile.address);
-              }
-            }
-          }
-        }
+        const profile = await userService.getUserProfile(databaseUserId || "");
+        setFullName([profile.firstName, profile.lastName].filter(Boolean).join(" "));
+        setUsername(profile.username || "");
+        setEmail(profile.email || "");
+        setDateOfBirth(profile.dateOfBirth?.slice(0, 10) || "");
       } catch (err) {
-        console.error("Failed to fetch profile from backend:", err);
-        // Fallback to Clerk data
-        if (user) {
-          const name = [user.firstName, user.lastName].filter(Boolean).join(" ") || "";
-          setFullName(name);
-          setEmail(user.emailAddresses?.[0]?.emailAddress || "");
-          setPhone(user.phoneNumbers?.[0]?.phoneNumber || "");
-        }
+        if (!cancelled) setLoadError(err instanceof Error ? err.message : "Could not load your profile.");
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     };
 
     loadProfileData();
-  }, [userId, isLoaded, user, router, userService]);
+    return () => { cancelled = true; };
+  }, [userId, isLoaded, databaseUserId, router, userService, loadAttempt]);
+
 
   const handleSave = async () => {
     if (!databaseUserId && !isDevMode()) return;
@@ -107,9 +74,9 @@ export default function ProfileSettings() {
       await userService.updateUserProfile(databaseUserId || "", {
         firstName,
         lastName,
-        phoneNumber: phone,
-        dateOfBirth,
-        address: JSON.stringify({ street: address }),
+        username: username.trim(),
+        email: email.trim(),
+        dateOfBirth: dateOfBirth || undefined,
       });
 
       setSaveSuccess(true);
@@ -138,6 +105,12 @@ export default function ProfileSettings() {
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_-20%,rgba(13,79,60,0.06),transparent_60%)] pointer-events-none" />
 
       <div className="max-w-2xl mx-auto z-10 relative">
+      {loadError && (
+        <div role="alert" className="mb-5 rounded-xl bg-red-50 p-4 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">
+          <p>{loadError}</p>
+          <Button type="button" variant="outline" className="mt-3" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Try again</Button>
+        </div>
+      )}
         <button
           onClick={() => router.push("/settings")}
           className="flex items-center gap-2 text-zinc-500 dark:text-zinc-400 hover:text-sb-ink dark:hover:text-white mb-8 transition-colors group cursor-pointer"
@@ -169,104 +142,31 @@ export default function ProfileSettings() {
           <CardHeader className="border-b border-sb-line p-6 bg-black/[0.01] dark:bg-white/[0.01]">
             <CardTitle className="text-lg font-bold text-sb-ink">Personal Information</CardTitle>
             <CardDescription className="text-zinc-500 dark:text-zinc-400 text-xs mt-1">
-              Your details are stored securely. Some fields are locked to match verified identity credentials.
+              Your profile details are loaded from and saved to your SousuBoxx account.
             </CardDescription>
           </CardHeader>
           <CardContent className="p-6 space-y-6">
-            {/* Full Name */}
             <div className="space-y-2">
-              <Label className="text-sm font-semibold text-zinc-600 dark:text-zinc-300 flex items-center gap-2">
-                <User className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
-                <span>Full Name</span>
-              </Label>
-              <Input
-                type="text"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Enter your full name"
-                className="bg-sb-surface-2 border-sb-line hover:border-black/[0.15] dark:hover:border-white/[0.15] focus:border-sb-brand-600 text-sb-ink placeholder-zinc-400 dark:placeholder-zinc-500 rounded-xl h-11 transition-all"
-              />
+              <Label htmlFor="username" className="text-sm font-semibold text-zinc-600 dark:text-zinc-300">Username</Label>
+              <Input id="username" type="text" value={username} onChange={(e) => setUsername(e.target.value)} maxLength={50} />
             </div>
-
-            {/* Email (Read Only - Locked) */}
             <div className="space-y-2">
-              <Label className="text-sm font-semibold text-zinc-600 dark:text-zinc-300 flex items-center gap-2">
-                <Mail className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
-                <span className="flex items-center gap-1.5">
-                  Email Address
-                  <Lock className="w-3 h-3 text-zinc-400 dark:text-zinc-500" />
-                </span>
-              </Label>
-              <Input
-                type="email"
-                value={email}
-                disabled
-                className="bg-gray-50 dark:bg-white/[0.01] border-sb-line text-zinc-400 dark:text-zinc-500 rounded-xl h-11 cursor-not-allowed select-none"
-              />
+              <Label htmlFor="fullName" className="text-sm font-semibold text-zinc-600 dark:text-zinc-300">First and last name</Label>
+              <Input id="fullName" type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={101} />
             </div>
-
-            {/* Phone */}
             <div className="space-y-2">
-              <Label className="text-sm font-semibold text-zinc-600 dark:text-zinc-300 flex items-center gap-2">
-                <Phone className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
-                <span>Phone Number</span>
-              </Label>
-              <Input
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="Enter your phone number"
-                className="bg-sb-surface-2 border-sb-line hover:border-black/[0.15] dark:hover:border-white/[0.15] focus:border-sb-brand-600 text-sb-ink placeholder-zinc-400 dark:placeholder-zinc-500 rounded-xl h-11 transition-all"
-              />
+              <Label htmlFor="email" className="text-sm font-semibold text-zinc-600 dark:text-zinc-300">Email</Label>
+              <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
-
-            {/* Date of Birth */}
             <div className="space-y-2">
-              <Label className="text-sm font-semibold text-zinc-600 dark:text-zinc-300 flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
-                <span>Date of Birth</span>
-              </Label>
-              <Input
-                type="date"
-                value={dateOfBirth}
-                onChange={(e) => setDateOfBirth(e.target.value)}
-                className="bg-sb-surface-2 border-sb-line hover:border-black/[0.15] dark:hover:border-white/[0.15] focus:border-sb-brand-600 text-sb-ink rounded-xl h-11 transition-all dark:[color-scheme:dark]"
-              />
+              <Label htmlFor="dateOfBirth" className="text-sm font-semibold text-zinc-600 dark:text-zinc-300">Date of birth</Label>
+              <Input id="dateOfBirth" type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
             </div>
-
-            {/* Address */}
-            <div className="space-y-2">
-              <Label className="text-sm font-semibold text-zinc-600 dark:text-zinc-300 flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
-                <span>Physical Address</span>
-              </Label>
-              <Textarea
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="Enter your address"
-                rows={3}
-                className="bg-sb-surface-2 border-sb-line hover:border-black/[0.15] dark:hover:border-white/[0.15] focus:border-sb-brand-600 text-sb-ink placeholder-zinc-400 dark:placeholder-zinc-500 rounded-xl transition-all resize-none p-3"
-              />
-            </div>
-
-            {/* Save Button */}
-            <Button
-              onClick={handleSave}
-              disabled={isSaving}
-              className="w-full bg-gradient-to-r from-sb-brand-800 to-sb-brand-700 hover:from-sb-brand-700 hover:to-sb-brand-700 text-white font-bold h-12 rounded-xl transition-all duration-300 shadow-[0_4px_20px_rgba(13,79,60,0.2)] hover:shadow-[0_4px_25px_rgba(13,79,60,0.35)] disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer border-none"
-            >
-              {isSaving ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin text-white" />
-                  <span>Saving Changes...</span>
-                </>
-              ) : (
-                <>
-                  <Save className="w-4 h-4 text-white" />
-                  <span>Save Profile</span>
-                </>
-              )}
+            {loadError && <div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300"><p>{loadError}</p><Button type="button" variant="outline" className="mt-3" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Try again</Button></div>}
+            <Button onClick={handleSave} disabled={isSaving || !!loadError || !username.trim() || !fullName.trim()} className="w-full">
+              {isSaving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving Changes...</> : <><Save className="mr-2 h-4 w-4" />Save Profile</>}
             </Button>
+
           </CardContent>
         </Card>
       </div>

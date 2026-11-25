@@ -56,8 +56,6 @@ export const groupPoolService = {
 
   getMyGroupPoolDebts: async (userId: string): Promise<MyGroupPoolDebts> =>
     requireGroupPoolData(await api.getMyGroupPoolDebts(userId), "load group-pool debt"),
-  getMyGroupPoolDebtItems: async (userId: string): Promise<GroupPoolDebt[]> =>
-    (await groupPoolService.getMyGroupPoolDebts(userId)).debts,
 
   repayMyGroupPoolDebt: async (userId: string, poolId?: string): Promise<RepayGroupPoolDebtResult> =>
     requireGroupPoolData(await api.repayMyGroupPoolDebt(userId, poolId), "repay group-pool debt"),

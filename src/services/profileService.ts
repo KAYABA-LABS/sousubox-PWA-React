@@ -24,14 +24,12 @@ export function useProfileService() {
         return null;
       }
     },
-    getUserReferral: async (userId: string): Promise<UserReferral | null> => {
-      try {
-        const result = await api.getUserReferral(userId);
-        return result.success && result.data ? result.data : null;
-      } catch {
-        return null;
+    getUserReferral: async (userId: string): Promise<UserReferral> => {
+      const result = await api.getUserReferral(userId);
+      if (!result.success || !result.data) {
+        throw new ApiError(result.message || result.error || "Failed to load referral summary", result.error);
       }
+      return result.data;
     },
-    getReferralHistory,
   }), []);
 }

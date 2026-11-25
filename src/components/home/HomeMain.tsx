@@ -61,9 +61,14 @@ export function HomeMain({ data }: { data: HomeData }) {
             <span className="block whitespace-nowrap">beautifully <span className="text-sb-brand-600">organized.</span></span>
           </h1>
           <p className="mt-3 text-[17px] text-sb-ink-2">Save, grow and achieve more with sousubox.</p>
-          <LinkButton href="/pools?tab=discover" size="md" trailingArrow className="mt-5">
-            Explore your options
-          </LinkButton>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <LinkButton href="/pools?tab=discover" size="md" trailingArrow>
+              Explore your options
+            </LinkButton>
+            <LinkButton href="/social" variant="outline" size="md" icon={UsersRound}>
+              Your community
+            </LinkButton>
+          </div>
         </div>
         <Image
           src="/images/wallet-art.jpg"

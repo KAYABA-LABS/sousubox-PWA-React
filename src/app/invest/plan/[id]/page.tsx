@@ -1,15 +1,11 @@
 "use client";
-
 import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { useAuth } from "@clerk/nextjs";
 import { useSavingsService } from "@/services/savingsService";
-import { api } from "@/lib/api";
 import { isDevMode } from "@/lib/dev";
-import { btn } from "@/lib/variants";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   ArrowLeft,
   Loader2,
@@ -17,20 +13,7 @@ import {
   Calendar,
   DollarSign,
   Clock,
-  Pause,
-  ArrowUpRight,
-  CheckCircle2,
-  X,
 } from "lucide-react";
-import { toast } from "sonner";
-
-const TYPE_COLORS: Record<string, string> = {
-  FLEXIBLE_SAVINGS: "#009961",
-  TIMELOCK_VAULT: "#4A80F0",
-  TARGET_FUND: "#F59E0B",
-  AUTOSAVE: "#7C3AED",
-};
-
 export default function ActivePlanDetailPage() {
   const router = useRouter();
   const params = useParams();
@@ -40,10 +23,6 @@ export default function ActivePlanDetailPage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [plan, setPlan] = useState<Record<string, any> | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [showContributeModal, setShowContributeModal] = useState(false);
-  const [contributeAmount, setContributeAmount] = useState("");
-  const [isContributing, setIsContributing] = useState(false);
-  const [contributeSuccess, setContributeSuccess] = useState(false);
 
   const loadPlan = async () => {
     if (!userId && !isDevMode()) return;
@@ -62,30 +41,6 @@ export default function ActivePlanDetailPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoaded, userId, planId]);
 
-  const handleContribute = async () => {
-    if ((!userId && !isDevMode()) || !contributeAmount) return;
-    const amount = parseFloat(contributeAmount);
-    if (isNaN(amount) || amount <= 0) {
-      toast.error("Please enter a valid amount");
-      return;
-    }
-
-    setIsContributing(true);
-    try {
-      await api.contributeToSavings(userId || "", planId, amount);
-      setContributeSuccess(true);
-      toast.success(`GH₵ ${amount.toFixed(2)} contributed successfully`);
-      setTimeout(() => {
-        setShowContributeModal(false);
-        setContributeSuccess(false);
-        setContributeAmount("");
-        loadPlan();
-      }, 2000);
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Contribution failed");
-    }
-    setIsContributing(false);
-  };
 
   if (!isLoaded || isLoading) {
     return (
@@ -211,7 +166,6 @@ export default function ActivePlanDetailPage() {
         </div>
       </motion.div>
 
-      {/* Next Contribution */}
       {plan.nextContributionDue && (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -231,118 +185,9 @@ export default function ActivePlanDetailPage() {
         </motion.div>
       )}
 
-      {/* Actions */}
-      <div className="fixed bottom-0 left-0 right-0 lg:left-[272px] px-5 pb-6 pt-3 bg-sb-canvas border-t border-sb-line">
-        <div className="flex gap-3">
-          <Button
-            onClick={() => toast.info("Pause feature coming soon")}
-            className={btn({ variant: "secondary", size: "lg" })}
-          >
-            <Pause className="w-4 h-4" />
-            Pause
-          </Button>
-          <Button
-            onClick={() => setShowContributeModal(true)}
-            className={btn({ variant: "primary", size: "lg" })}
-            style={{ backgroundColor: color }}
-          >
-            <ArrowUpRight className="w-4 h-4" />
-            Contribute
-          </Button>
-        </div>
-      </div>
-
-      {/* Contribute Modal */}
-      <AnimatePresence>
-        {showContributeModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center"
-          >
-            <div className="absolute inset-0 bg-black/60" onClick={() => !isContributing && setShowContributeModal(false)} />
-            <motion.div
-              initial={{ y: "100%" }}
-              animate={{ y: 0 }}
-              exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 300 }}
-              className="relative w-full sm:max-w-lg bg-sb-surface rounded-t-3xl sm:rounded-3xl overflow-hidden"
-            >
-              {contributeSuccess ? (
-                <div className="p-8 text-center">
-                  <motion.div
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    transition={{ type: "spring", stiffness: 200, damping: 15 }}
-                    className="w-20 h-20 rounded-full mx-auto mb-4 flex items-center justify-center"
-                    style={{ backgroundColor: `${color}20` }}
-                  >
-                    <CheckCircle2 className="w-10 h-10" style={{ color }} />
-                  </motion.div>
-                  <h2 className="text-xl font-bold text-sb-ink mb-2">Contribution Successful!</h2>
-                  <p className="text-sm text-sb-ink-2">
-                    GH₵ {parseFloat(contributeAmount || "0").toFixed(2)} has been added to your savings.
-                  </p>
-                </div>
-              ) : (
-                <>
-                  <div className="px-5 pt-5 pb-4 border-b border-sb-line">
-                    <div className="flex items-center justify-between mb-4">
-                      <h2 className="text-lg font-bold text-sb-ink">Make a Contribution</h2>
-                      <Button variant="ghost" size="icon" onClick={() => setShowContributeModal(false)} disabled={isContributing}>
-                        <X className="w-5 h-5" />
-                      </Button>
-                    </div>
-                    <p className="text-sm text-sb-ink-2">
-                      Add funds to your <span className="text-sb-ink font-medium">{plan.name}</span> savings plan.
-                    </p>
-                  </div>
-
-                  <div className="p-5 space-y-4">
-                    <div>
-                      <label className="block text-sm font-medium text-sb-ink-2 mb-2">Amount (GH₵)</label>
-                      <Input
-                        type="number"
-                        value={contributeAmount}
-                        onChange={(e) => setContributeAmount(e.target.value)}
-                        placeholder={`Min. GH₵ ${plan.contributionAmount || 1}`}
-                        className="h-14 text-lg"
-                      />
-                    </div>
-
-                    <div className="flex gap-2">
-                      {[plan.contributionAmount, plan.contributionAmount * 2, plan.contributionAmount * 5].filter(Boolean).map((amt) => (
-                        <Button
-                          key={amt}
-                          variant="secondary"
-                          onClick={() => setContributeAmount(String(amt))}
-                          className="flex-1"
-                        >
-                          GH₵ {amt}
-                        </Button>
-                      ))}
-                    </div>
-
-                    <Button
-                      onClick={handleContribute}
-                      disabled={isContributing || !contributeAmount || parseFloat(contributeAmount) <= 0}
-                      className={btn({ variant: "primary", size: "lg" })}
-                      style={{ backgroundColor: color }}
-                    >
-                      {isContributing ? (
-                        <Loader2 className="w-5 h-5 animate-spin" />
-                      ) : (
-                        `Contribute GH₵ ${parseFloat(contributeAmount || "0").toFixed(2)}`
-                      )}
-                    </Button>
-                  </div>
-                </>
-              )}
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <p className="mx-5 mt-4 text-sm text-sb-ink-2">
+        Manual contributions and withdrawals for personal savings are not currently supported.
+      </p>
     </main>
   );
 }

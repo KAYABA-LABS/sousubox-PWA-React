@@ -440,6 +440,10 @@ export interface KycStatus {
   status: "NOT_SUBMITTED" | "PENDING" | "UNDER_REVIEW" | "VERIFIED" | "REJECTED" | "EXPIRED";
   level?: string;
   sessionId?: string | null;
+  submittedAt: string;
+  verifiedAt?: string;
+  expiresAt?: string;
+  rejectionReason?: string;
 }
 
 export interface KycSession {
@@ -803,8 +807,8 @@ export const api = {
   getUserCheckingAccount: (userId: string) =>
     apiFetch<CheckingAccountResponse>(`/getUserCheckingAccount/${resolveUserId(userId)}`),
 
-  updateProfile: (userId: string, data: Record<string, string>) =>
-    apiFetch<BackendEnvelope<UserProfile>>("/updateProfile", {
+  updateProfile: (userId: string, data: Partial<Pick<UserProfile, "username" | "firstName" | "lastName" | "email" | "dateOfBirth">>) =>
+    apiFetch<{ success: boolean; message?: string; user?: UserProfile; error?: string }>("/updateProfile", {
       method: "PATCH",
       body: JSON.stringify({ userId: resolveUserId(userId), ...data }),
     }),

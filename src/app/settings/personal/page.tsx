@@ -18,8 +18,6 @@ export default function PersonalSettings() {
   const [isSaving, setIsSaving] = useState(false);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-
   useEffect(() => {
     if (!isLoaded) return;
     if (!databaseUserId && !isDevMode()) {
@@ -32,7 +30,6 @@ export default function PersonalSettings() {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setFullName(name);
       setEmail(user.emailAddresses?.[0]?.emailAddress || "");
-      setPhone(user.phoneNumbers?.[0]?.phoneNumber || "");
     }
 
     setIsLoading(false);
@@ -50,7 +47,6 @@ export default function PersonalSettings() {
       await userService.updateUserProfile(databaseUserId || "", {
         firstName,
         lastName,
-        phoneNumber: phone,
         email,
       });
 

@@ -16,17 +16,15 @@ import {
   RefreshCw,
   Calendar,
   DollarSign,
-  Clock,
-  TrendingUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
-const PLANS: Record<string, { name: string; shortName: string; color: string; gradientFrom: string; gradientTo: string; icon: React.ElementType; rate: number }> = {
-  flex: { name: "Flex Save", shortName: "Flex", color: "#009961", gradientFrom: "#00B377", gradientTo: "#00874E", icon: Leaf, rate: 9.8 },
-  fixed: { name: "Fixed Savings", shortName: "Fixed", color: "#4A80F0", gradientFrom: "#5B8FF9", gradientTo: "#2C5FD4", icon: Lock, rate: 14.5 },
-  goal: { name: "Goal Booster", shortName: "Goal", color: "#F59E0B", gradientFrom: "#FBBF24", gradientTo: "#D97706", icon: Target, rate: 11.0 },
-  auto: { name: "Auto Save Plan", shortName: "Auto", color: "#7C3AED", gradientFrom: "#8B5CF6", gradientTo: "#6D28D9", icon: RefreshCw, rate: 10.5 },
+const PLANS: Record<string, { name: string; shortName: string; color: string; gradientFrom: string; gradientTo: string; icon: React.ElementType; instrumentType: "FLEXIBLE_SAVINGS" | "TIMELOCK_VAULT" | "TARGET_FUND" | "AUTOSAVE" }> = {
+  flex: { name: "Flex Save", shortName: "Flex", color: "#009961", gradientFrom: "#00B377", gradientTo: "#00874E", icon: Leaf, instrumentType: "FLEXIBLE_SAVINGS" },
+  fixed: { name: "Fixed Savings", shortName: "Fixed", color: "#4A80F0", gradientFrom: "#5B8FF9", gradientTo: "#2C5FD4", icon: Lock, instrumentType: "TIMELOCK_VAULT" },
+  goal: { name: "Goal Booster", shortName: "Goal", color: "#F59E0B", gradientFrom: "#FBBF24", gradientTo: "#D97706", icon: Target, instrumentType: "TARGET_FUND" },
+  auto: { name: "Auto Save Plan", shortName: "Auto", color: "#7C3AED", gradientFrom: "#8B5CF6", gradientTo: "#6D28D9", icon: RefreshCw, instrumentType: "AUTOSAVE" },
 };
 
 export default function PlanReviewPage() {
@@ -48,17 +46,13 @@ export default function PlanReviewPage() {
   const [isSuccess, setIsSuccess] = useState(false);
   const [error, setError] = useState("");
 
-  const projectedReturn = amount * (plan.rate / 100);
-  const totalAfter12Months = amount + projectedReturn;
+
 
   const handleSubmit = async () => {
     if (!userId && !isDevMode()) return;
     setIsSubmitting(true);
     setError("");
-
     try {
-      // eslint-disable-next-line react-hooks/purity
-      const instrumentId = `pending_${Date.now()}`;
       const baseData = {
         name: planName,
         targetAmount: targetAmount || amount * 10,
@@ -67,40 +61,26 @@ export default function PlanReviewPage() {
         startDate: new Date().toISOString().split("T")[0],
       };
 
-      switch (planId) {
-        case "flex":
-          await savingsService.activateFlexibleSavings(userId || "", instrumentId, {
-            ...baseData,
-            configuration: { maxWithdrawalsPerMonth: 3, emergencyWithdrawalLimit: amount * 0.5, emergencyWithdrawalFee: 0.05, minimumBalance: 0 },
-          });
-          break;
-        case "fixed":
-          await savingsService.activateTimeLock(userId || "", instrumentId, {
-            ...baseData,
-            configuration: { lockPeriodDays: 365, earlyWithdrawalPenalty: 0.1, allowPartialLocks: false },
-          });
-          break;
-        case "goal":
-          await savingsService.activateTargetFund(userId || "", instrumentId, {
-            ...baseData,
-            // eslint-disable-next-line react-hooks/purity
-            targetDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
-            configuration: { allowPartialWithdrawal: false },
-          });
-          break;
-        case "auto":
-          await savingsService.activateAutoSave(userId || "", instrumentId, {
-            ...baseData,
-            configuration: { deductionSource: "SAVINGS_ACCOUNT", minimumBalance: 0, contributionDay: new Date().getDate() },
-          });
-          break;
-      }
+      const activationData = {
+        ...baseData,
+        ...(planId === "goal" ? { targetDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split("T")[0] } : {}),
+        configuration: planId === "flex"
+          ? { maxWithdrawalsPerMonth: 3, emergencyWithdrawalLimit: amount * 0.5, emergencyWithdrawalFee: 0.05, minimumBalance: 0 }
+          : planId === "fixed"
+            ? { lockPeriodDays: 365, earlyWithdrawalPenalty: 0.1, allowPartialLocks: false }
+            : planId === "goal"
+              ? { allowPartialWithdrawal: false }
+              : { deductionSource: "SAVINGS_ACCOUNT", minimumBalance: 0, contributionDay: new Date().getDate() },
+      };
+
+      await savingsService.activatePlan(userId || "", plan.instrumentType, activationData);
 
       setIsSuccess(true);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to create plan.");
+      setError(err instanceof Error ? err.message : "Failed to activate plan.");
+    } finally {
+      setIsSubmitting(false);
     }
-    setIsSubmitting(false);
   };
 
   if (isSuccess) {
@@ -115,9 +95,9 @@ export default function PlanReviewPage() {
         >
           <CheckCircle2 className="w-10 h-10" style={{ color: plan.color }} />
         </motion.div>
-        <h1 className="text-2xl font-bold text-sb-ink mb-2">Plan Created!</h1>
+        <h1 className="text-2xl font-bold text-sb-ink mb-2">Plan Activated</h1>
         <p className="text-sm text-sb-ink-2 text-center mb-6">
-          Your {plan.name} plan is now active.
+          Your {plan.name} instrument is active. Automatic contributions are not enabled by the backend yet.
         </p>
         <Button
           onClick={() => router.push("/invest")}
@@ -172,10 +152,6 @@ export default function PlanReviewPage() {
               <p className="text-xs text-gray-900/60">Monthly Contribution</p>
               <p className="text-xl font-bold text-gray-900">GH₵ {amount.toLocaleString()}</p>
             </div>
-            <div className="text-right">
-              <p className="text-xs text-gray-900/60">Rate</p>
-              <p className="text-xl font-bold text-gray-900">{plan.rate}% p.a.</p>
-            </div>
           </div>
         </div>
       </div>
@@ -201,37 +177,6 @@ export default function PlanReviewPage() {
             <div className="flex-1">
               <p className="text-sm text-sb-ink-2">Frequency</p>
               <p className="text-sm font-semibold text-sb-ink">{frequency.replace("_", " ").toLowerCase().replace(/\b\w/g, (l) => l.toUpperCase())}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 p-4">
-            <div className="w-10 h-10 rounded-xl bg-sb-surface-2 flex items-center justify-center">
-              <TrendingUp className="w-5 h-5 text-sb-ink-2" />
-            </div>
-            <div className="flex-1">
-              <p className="text-sm text-sb-ink-2">Interest Rate</p>
-              <p className="text-sm font-semibold text-sb-ink">{plan.rate}% p.a.</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 p-4">
-            <div className="w-10 h-10 rounded-xl bg-sb-surface-2 flex items-center justify-center">
-              <Clock className="w-5 h-5 text-sb-ink-2" />
-            </div>
-            <div className="flex-1">
-              <p className="text-sm text-sb-ink-2">Estimated Return (12 months)</p>
-              <p className="text-sm font-semibold text-sb-brand-600 dark:text-sb-brand-400">+GH₵ {projectedReturn.toFixed(2)}</p>
-            </div>
-          </div>
-        </Card>
-
-        {/* Projected Total */}
-        <Card className="bg-sb-tint dark:bg-sb-brand-500/10 border border-sb-tint-2 dark:border-sb-brand-500/20 rounded-2xl p-5 shadow-none">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs text-sb-ink-2">Projected Total (12 months)</p>
-              <p className="text-2xl font-bold text-sb-ink">GH₵ {totalAfter12Months.toFixed(2)}</p>
-            </div>
-            <div className="w-12 h-12 rounded-full bg-sb-tint dark:bg-sb-brand-500/20 flex items-center justify-center">
-              <TrendingUp className="w-6 h-6 text-sb-brand-600 dark:text-sb-brand-400" />
             </div>
           </div>
         </Card>
