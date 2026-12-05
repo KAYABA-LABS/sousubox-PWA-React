@@ -89,13 +89,6 @@ export default function PersonalSettings() {
             className="w-full bg-gray-50 dark:bg-sb-canvas rounded-xl p-3 text-sb-ink"
           />
 
-          <label className="text-sm text-sb-ink-2">Phone (optional)</label>
-          <input
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            className="w-full bg-gray-50 dark:bg-sb-canvas rounded-xl p-3 text-sb-ink"
-          />
-
           <div className="flex gap-3">
             <button
               onClick={handleSave}

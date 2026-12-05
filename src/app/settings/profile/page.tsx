@@ -29,6 +29,7 @@ export default function ProfileSettings() {
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
   useEffect(() => {
     if (!isLoaded) return;
     if (!databaseUserId && !isDevMode()) {

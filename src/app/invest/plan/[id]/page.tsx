@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { useAuth } from "@clerk/nextjs";
+import { toast } from "sonner";
 import { useSavingsService } from "@/services/savingsService";
 import { isDevMode } from "@/lib/dev";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,13 @@ import {
   DollarSign,
   Clock,
 } from "lucide-react";
+const TYPE_COLORS: Record<string, string> = {
+  FLEXIBLE_SAVINGS: "#009961",
+  TIMELOCK_VAULT: "#4A80F0",
+  TARGET_FUND: "#F59E0B",
+  AUTOSAVE: "#7C3AED",
+};
+
 export default function ActivePlanDetailPage() {
   const router = useRouter();
   const params = useParams();

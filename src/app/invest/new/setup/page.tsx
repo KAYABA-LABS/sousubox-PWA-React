@@ -49,7 +49,6 @@ export default function PlanSetupPage() {
   const numericAmount = parseFloat(amount) || 0;
   const numericTarget = parseFloat(targetAmount) || 0;
 
-  const projectedReturn = null;
 
   const canSubmit = name.trim() && numericAmount >= plan.minAmount && (userId || isDevMode());
 
@@ -162,12 +161,6 @@ export default function PlanSetupPage() {
               <p className="text-[10px] text-gray-900/60">Starting amount</p>
               <p className="text-sm font-semibold text-gray-900">
                 GH₵ {numericAmount > 0 ? numericAmount.toLocaleString() : "—"}
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="text-[10px] text-gray-900/60">Projected (12mo)</p>
-              <p className="text-sm font-semibold text-gray-900">
-                {projectedReturn ? `GH₵ ${projectedReturn.total}` : "—"}
               </p>
             </div>
           </div>

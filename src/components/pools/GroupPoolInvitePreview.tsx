@@ -188,6 +188,7 @@ export function GroupPoolInvitePreview({ onRequestSubmitted }: { onRequestSubmit
   const [pool, setPool] = useState<GroupPoolPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
