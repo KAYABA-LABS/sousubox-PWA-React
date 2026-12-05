@@ -1,9 +1,17 @@
+import { isDevBypassEnabled } from "@/lib/dev";
+
 const configuredApiBase = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1").replace(/\/+$/, "");
 const serverApiBase = configuredApiBase.endsWith("/api/v1") ? configuredApiBase : `${configuredApiBase}/api/v1`;
 const API_BASE = typeof window === "undefined" ? serverApiBase : "/api/backend";
 
 let authTokenGetter: (() => Promise<string | null>) | null = null;
-let apiUserIdGetter: (() => string | null) | null = null;
+/** Local dev bypass user id (NEXT_PUBLIC_DEV_USERID), or null unless the dev bypass is active. */
+export function devBypassUserId(): string | null {
+  return isDevBypassEnabled() ? process.env.NEXT_PUBLIC_DEV_USERID || null : null;
+}
+
+// Default to the dev user so requests made before AuthTokenProvider's effect runs still carry an id.
+let apiUserIdGetter: (() => string | null) | null = devBypassUserId;
 
 export function setAuthTokenGetter(getter: () => Promise<string | null>) {
   authTokenGetter = getter;

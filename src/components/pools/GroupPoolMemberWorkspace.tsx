@@ -1,5 +1,6 @@
 "use client";
 
+import { isDevBypassEnabled } from "@/lib/dev";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { Badge, Button, Card, EmptyNote, Skeleton } from "@/components/ds";
@@ -46,7 +47,7 @@ export function GroupPoolMemberWorkspace({ refreshKey, onRequestChanged }: { ref
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [openActivityPoolId, setOpenActivityPoolId] = useState<string | null>(null);
   const hasAccountIdentity = authLoaded && userLoaded && Boolean(
-    (userId && dbUserId) || process.env.NEXT_PUBLIC_DEV_BYPASS === "true",
+    (userId && dbUserId) || isDevBypassEnabled(),
   );
   const effectiveUserId = dbUserId || "";
 

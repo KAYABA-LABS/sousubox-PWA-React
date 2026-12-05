@@ -4,6 +4,7 @@
  */
 "use client";
 
+import { isDevBypassEnabled } from "@/lib/dev";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { Ticket } from "lucide-react";
@@ -196,7 +197,7 @@ export function GroupPoolInvitePreview({ onRequestSubmitted }: { onRequestSubmit
   }, [open]);
 
   const hasAccountIdentity = authLoaded && userLoaded && Boolean(
-    (userId && dbUserId) || process.env.NEXT_PUBLIC_DEV_BYPASS === "true",
+    (userId && dbUserId) || isDevBypassEnabled(),
   );
 
   const refreshGroupPreview = useCallback(async () => {
@@ -213,7 +214,7 @@ export function GroupPoolInvitePreview({ onRequestSubmitted }: { onRequestSubmit
   const previewInvite = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isLoading) return;
-    if (!hasAccountIdentity || (!dbUserId && process.env.NEXT_PUBLIC_DEV_BYPASS !== "true")) {
+    if (!hasAccountIdentity || (!dbUserId && !isDevBypassEnabled())) {
       setError("Sign in and finish linking your account before looking up an invite.");
       return;
     }
@@ -286,7 +287,7 @@ export function GroupPoolInvitePreview({ onRequestSubmitted }: { onRequestSubmit
               <p id="group-pool-invite-help" className="mt-1.5 text-[12px] text-sb-ink-2">
                 {authLoaded && userLoaded && !hasAccountIdentity
                   ? "Sign in and link your account to preview an invite."
-                  : process.env.NEXT_PUBLIC_DEV_BYPASS === "true" && !dbUserId
+                  : isDevBypassEnabled() && !dbUserId
                     ? "Using the configured local development account."
                     : "Invite codes contain 8 letters or numbers."}
               </p>

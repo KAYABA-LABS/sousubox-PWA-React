@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { isDevBypassEnabled } from "@/lib/dev";
 import { Inter } from "next/font/google";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { ClerkProvider } from "@clerk/nextjs";
@@ -35,7 +36,7 @@ export const viewport: Viewport = {
   ],
 };
 
-const devBypass = process.env.NEXT_PUBLIC_DEV_BYPASS === "true";
+const devBypass = isDevBypassEnabled();
 
 if (devBypass && typeof window === "undefined") {
   // Server-side: log that bypass is active
