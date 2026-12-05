@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { notFound, useRouter } from "next/navigation";
+import { isDevBypassEnabled } from "@/lib/dev";
 import { Loader2 } from "lucide-react";
 
 export default function DevBypassPage() {
   const router = useRouter();
+  if (!isDevBypassEnabled()) notFound();
 
   useEffect(() => {
     router.push("/dashboard");
