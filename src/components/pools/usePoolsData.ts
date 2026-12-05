@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useAuth } from "@clerk/nextjs";
+import { useAuth } from "@/lib/session";
 import { toast } from "sonner";
 import { usePoolService } from "@/services/poolService";
 import { useCurrentUser } from "@/hooks/use-current-user";

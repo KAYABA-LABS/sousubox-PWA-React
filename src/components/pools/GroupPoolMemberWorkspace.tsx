@@ -2,7 +2,7 @@
 
 import { isDevBypassEnabled } from "@/lib/dev";
 import { useCallback, useEffect, useState } from "react";
-import { useAuth } from "@clerk/nextjs";
+import { useAuth } from "@/lib/session";
 import { Badge, Button, Card, EmptyNote, Skeleton } from "@/components/ds";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { ApiError, type GroupPoolJoinRequest, type GroupPoolJoinRequestStatus, type GroupPoolDebt } from "@/lib/api";
