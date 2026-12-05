@@ -95,7 +95,6 @@ export function PoolsScreen() {
         ]}
       />
       <GroupPoolInvitePreview onRequestSubmitted={() => setGroupPoolRefreshKey((key) => key + 1)} />
-      <GroupPoolMemberWorkspace refreshKey={groupPoolRefreshKey} onRequestChanged={() => setGroupPoolRefreshKey((key) => key + 1)} />
       {query && (
         <p className="text-[14px] text-sb-ink-2">
           Showing pools matching “{params.get("q")}”.{" "}
@@ -128,6 +127,8 @@ export function PoolsScreen() {
               </div>
             )}
           </section>
+          {/* Join requests and debt follow the user's own pools, so those come first. */}
+          <GroupPoolMemberWorkspace refreshKey={groupPoolRefreshKey} onRequestChanged={() => setGroupPoolRefreshKey((key) => key + 1)} />
           <section className="flex flex-col gap-4">
             <SectionHeader icon={Compass} title="Popular to join" action={<TextLink href="/pools?tab=discover">Discover</TextLink>} />
             {pools.discover === null ? (
