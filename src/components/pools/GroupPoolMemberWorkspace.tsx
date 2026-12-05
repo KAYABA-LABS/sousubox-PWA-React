@@ -119,7 +119,7 @@ export function GroupPoolMemberWorkspace({ refreshKey, onRequestChanged }: { ref
     }
   };
   const handleRepay = async (poolId: string, poolName: string, outstanding: number) => {
-    if (!window.confirm(`Repay group-pool debt for ${poolName}? The backend will use available checking balance, up to ${formatGHS(outstanding)}.`)) return;
+    if (!window.confirm(`Repay group-pool debt for ${poolName}? This uses your available checking balance, up to ${formatGHS(outstanding)}.`)) return;
     setDebtAction(poolId);
     setActionError(null);
     setActionMessage(null);

@@ -165,7 +165,7 @@ export default function NewSupportTicketPage() {
                 {pools.map((pool) => <option key={pool.id} value={pool.id}>{pool.name} · {pool.status.toLowerCase()}</option>)}
               </select>
             )}
-            <p className="text-xs leading-5 text-sb-ink-2">The backend confirms you belong to or moderate the selected pool before opening a dispute.</p>
+            <p className="text-xs leading-5 text-sb-ink-2">You can only open a dispute for a pool you belong to or moderate.</p>
           </div>
         )}
 

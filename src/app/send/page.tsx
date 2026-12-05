@@ -17,7 +17,7 @@ export default function SendPage() {
       <section className="flex-1 flex flex-col items-center justify-center px-5 text-center">
         <Search className="w-8 h-8 text-sb-ink-3 mb-4" />
         <p className="text-sb-ink-2 mb-2">Sending money to another person isn’t available yet.</p>
-        <p className="text-sm text-sb-ink-3">No consumer send-money service is connected, so you can’t start a transfer here.</p>
+        <p className="text-sm text-sb-ink-3">You can still add money from Deposit or contribute to your pools while we finish this.</p>
       </section>
     </main>
   );

@@ -65,7 +65,7 @@ function PoolPreviewDetails({ pool, code, userId, onRequestSent }: { pool: Group
       setSubmitError(error?.code === "INSUFFICIENT_FUNDS"
         ? `You need ${formatGHS(pool.joinAmount)} available in checking to request membership.`
         : error?.code === "REQUEST_ALREADY_OPEN" ? "You already have an open request for this pool. Refresh your requests to see its status."
-          : error?.code === "REQUEST_REJECTED" ? "Your earlier request was declined. The backend does not allow a new request for this pool."
+          : error?.code === "REQUEST_REJECTED" ? "Your earlier request was declined. You can’t send a new request to this pool. Ask the moderator or look for another pool."
             : error?.code === "MODERATOR_OWN_POOL" ? "You moderate this pool and cannot join your own pool."
               : error?.message || "We could not send your request. Please try again.");
     } finally {
