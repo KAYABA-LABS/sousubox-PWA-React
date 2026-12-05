@@ -131,14 +131,14 @@ export function ProfileScreen() {
       <ReferralHistoryPanel />
       <div className="grid gap-5 md:grid-cols-2">
         <RowsCard icon={UserRound} title="Personal information">
-          <ListRow label="Phone" value={p?.phoneNumber ? maskTail(p.phoneNumber) : "—"} href="/settings/change-phone" />
-          <ListRow label="Email" value={p?.email ?? "Add email"} href="/settings/personal" />
-          <ListRow label="Date of birth" value={longDate(p?.dateOfBirth) ?? "—"} href="/settings/personal" />
+          <ListRow label="Phone" value={data.isLoading ? "Loading…" : p?.phoneNumber ? maskTail(p.phoneNumber) : "—"} href="/settings/change-phone" />
+          <ListRow label="Email" value={data.isLoading ? "Loading…" : p ? (p.email ?? "Add email") : "—"} href="/settings/personal" />
+          <ListRow label="Date of birth" value={data.isLoading ? "Loading…" : (longDate(p?.dateOfBirth) ?? "—")} href="/settings/personal" />
         </RowsCard>
         <RowsCard icon={ShieldCheck} title="Security">
           <ListRow label="Transaction PIN" href="/manage/security" />
           <ListRow label="Security overview" href="/settings/security-overview" />
-          <ListRow label="Identity check" value={KYC_LABELS[data.kycStatus] ?? "Not started"} href="/kyc" />
+          <ListRow label="Identity check" value={data.isLoading ? "Loading…" : (KYC_LABELS[data.kycStatus] ?? "Not started")} href="/kyc" />
         </RowsCard>
         <RowsCard icon={Wallet} title="Payment methods">
           {data.fundingSources.map((source) => (

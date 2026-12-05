@@ -72,6 +72,7 @@ export function ModeratorPoolScreen({ poolId }: { poolId: string }) {
 
       {state.status === "loading" && (
         <Card className="flex flex-col gap-3">
+          <p role="status" className="sr-only">Loading this pool…</p>
           <Skeleton className="h-7 w-56" />
           <Skeleton className="h-28 w-full" />
         </Card>

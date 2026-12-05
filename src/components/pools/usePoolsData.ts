@@ -27,23 +27,39 @@ export function usePoolsData() {
   const [discover, setDiscover] = useState<DiscoverPool[] | null>(null);
   const [detail, setDetail] = useState<PoolDetailState | null>(null);
   const [joiningId, setJoiningId] = useState<string | null>(null);
+  // Failed loads are tracked separately so they never look like an empty list.
+  const [mineFailed, setMineFailed] = useState(false);
+  const [discoverFailed, setDiscoverFailed] = useState(false);
 
   /** Fetch the user's pools (active and waiting to start). */
   const loadMine = useCallback(async () => {
     const [a, j] = await Promise.all([
-      poolService.getActivePools(dbUserId).catch(() => []),
-      poolService.getJoinedPools(dbUserId).catch(() => []),
+      poolService.getActivePools(dbUserId).then((v) => ({ ok: true, v })).catch(() => ({ ok: false, v: [] })),
+      poolService.getJoinedPools(dbUserId).then((v) => ({ ok: true, v })).catch(() => ({ ok: false, v: [] })),
     ]);
-    setActive(a ?? []);
-    setJoined(j ?? []);
+    setMineFailed(!a.ok || !j.ok);
+    setActive(a.v ?? []);
+    setJoined(j.v ?? []);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dbUserId]);
 
   /** Fetch pools that are open to join. */
   const loadDiscover = useCallback(async () => {
-    setDiscover((await poolService.getDiscoverPools(dbUserId).catch(() => [])) ?? []);
+    try {
+      setDiscover((await poolService.getDiscoverPools(dbUserId)) ?? []);
+      setDiscoverFailed(false);
+    } catch {
+      setDiscover([]);
+      setDiscoverFailed(true);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dbUserId]);
+
+  /** Reloads both lists, used by the retry buttons. */
+  const reload = useCallback(() => {
+    void loadMine();
+    void loadDiscover();
+  }, [loadMine, loadDiscover]);
 
   useEffect(() => {
     if (!ready) return;
@@ -92,6 +108,9 @@ export function usePoolsData() {
     active,
     joined,
     discover,
+    mineFailed,
+    discoverFailed,
+    reload,
     detail,
     joiningId,
     openDetail,

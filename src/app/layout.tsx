@@ -6,6 +6,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { AuthTokenProvider } from "@/components/AuthTokenProvider";
 import { SWRegistration } from "@/components/SWRegistration";
 import { ThemeProvider } from "@/context/ThemeContext";
+import { ReducedMotionProvider } from "@/components/motion/ReducedMotionProvider";
 import { Toaster } from "@/components/ui/sonner";
 import "./Index.css";
 
@@ -58,7 +59,7 @@ export default function RootLayout({
             Skip to main content
           </a>
           <div id="app-root">
-            {children}
+            <ReducedMotionProvider>{children}</ReducedMotionProvider>
           </div>
           <Toaster position="top-center" />
           <SWRegistration />

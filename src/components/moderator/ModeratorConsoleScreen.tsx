@@ -38,7 +38,9 @@ export function ModeratorConsoleScreen() {
       ]);
       setState({ status: "ready", pools, earnings });
     } catch (cause) {
-      setState({ status: "error", message: cause instanceof Error ? cause.message : "Could not load the console." });
+      // Detail goes to the console; the screen shows plain copy only.
+      console.error(cause);
+      setState({ status: "error", message: "We couldn't load your moderator console. Try again in a moment." });
     }
   }, [dbUserId]);
 
@@ -62,6 +64,7 @@ export function ModeratorConsoleScreen() {
 
       {state.status === "loading" && (
         <Card className="flex flex-col gap-3">
+          <p role="status" className="sr-only">Loading your moderator console…</p>
           <Skeleton className="h-6 w-40" />
           <Skeleton className="h-24 w-full" />
         </Card>
@@ -69,7 +72,12 @@ export function ModeratorConsoleScreen() {
 
       {state.status === "error" && (
         <Card>
-          <EmptyNote>{state.message}</EmptyNote>
+          <div role="alert" className="flex flex-col items-start gap-3">
+            <p className="text-[14px] text-sb-ink-2">{state.message}</p>
+            <button type="button" onClick={() => void load()} className="min-h-10 rounded-full bg-sb-brand-800 px-5 text-[14px] font-semibold text-white hover:bg-sb-brand-700">
+              Try again
+            </button>
+          </div>
         </Card>
       )}
 
