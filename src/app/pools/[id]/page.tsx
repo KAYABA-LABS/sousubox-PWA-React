@@ -3,7 +3,7 @@
 import React, { Suspense, useState, useEffect } from "react";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { useAuth, useUser } from "@clerk/nextjs";
+import { useAuth, useUser } from "@/lib/session";
 import { usePoolService } from "@/services/poolService";
 import { ApiError } from "@/lib/api";
 import type { ActivePoolDetails, JoinedPoolDetails } from "@/lib/api";

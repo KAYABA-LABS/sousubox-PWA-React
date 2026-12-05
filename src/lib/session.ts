@@ -1,6 +1,6 @@
 "use client";
 
-import { useAuth as useClerkAuth } from "@clerk/nextjs";
+import { useAuth as useClerkAuth, useUser as useClerkUser } from "@clerk/nextjs";
 import { isDevBypassEnabled } from "@/lib/dev";
 import { devBypassUserId } from "@/lib/api";
 
@@ -21,4 +21,34 @@ export function useAuth(): ReturnType<typeof useClerkAuth> {
     sessionId: null,
     getToken: async () => null,
   } as ReturnType<typeof useClerkAuth>;
+}
+
+/**
+ * Drop-in replacement for Clerk's useUser. With the dev bypass on it returns a
+ * local dev user whose metadata carries the bypass user id, so pages that read
+ * the backend id or name do not wait on Clerk.
+ */
+export function useUser(): ReturnType<typeof useClerkUser> {
+  const clerk = useClerkUser();
+  if (!isDevBypassEnabled()) return clerk;
+  const userId = devBypassUserId();
+  const user = {
+    id: userId ?? "dev-user",
+    firstName: "Dev",
+    lastName: "User",
+    fullName: "Dev User",
+    imageUrl: "",
+    hasImage: false,
+    primaryEmailAddress: null,
+    primaryPhoneNumber: null,
+    phoneNumbers: [],
+    emailAddresses: [],
+    externalAccounts: [],
+    unsafeMetadata: { userId },
+    publicMetadata: {},
+    update: async () => {
+      throw new Error("Profile changes are not available in the dev bypass.");
+    },
+  };
+  return { ...clerk, isLoaded: true, isSignedIn: Boolean(userId), user } as unknown as ReturnType<typeof useClerkUser>;
 }

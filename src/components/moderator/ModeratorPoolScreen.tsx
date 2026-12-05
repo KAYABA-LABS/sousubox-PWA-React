@@ -51,7 +51,9 @@ export function ModeratorPoolScreen({ poolId }: { poolId: string }) {
       }
       setState({ status: "ready", data: { pool, requests, members, swaps } });
     } catch (cause) {
-      setState({ status: "error", message: cause instanceof Error ? cause.message : "Could not load this pool." });
+      // Detail goes to the console; the screen shows plain copy only.
+      console.error(cause);
+      setState({ status: "error", message: "We could not load this pool. Try again in a moment." });
     }
   }, [dbUserId, poolId]);
 

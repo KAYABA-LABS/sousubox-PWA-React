@@ -2,7 +2,7 @@
 
 import { isDevBypassEnabled } from "@/lib/dev";
 import { useEffect } from "react";
-import { useAuth, useUser } from "@clerk/nextjs";
+import { useAuth, useUser } from "@/lib/session";
 import { setApiUserIdGetter, setAuthTokenGetter } from "@/lib/api";
 
 export function AuthTokenProvider({ children }: { children: React.ReactNode }) {

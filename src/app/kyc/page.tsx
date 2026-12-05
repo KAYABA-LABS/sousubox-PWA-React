@@ -3,7 +3,7 @@
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { useAuth, useUser } from "@clerk/nextjs";
+import { useAuth, useUser } from "@/lib/session";
 import { useKycService } from "@/services/kycService";
 import { isDevMode } from "@/lib/dev";
 import { ArrowLeft, Shield, CheckCircle, XCircle, Clock, Loader2, AlertCircle, HelpCircle } from "lucide-react";

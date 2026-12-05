@@ -72,10 +72,11 @@ export const regenerateInviteCode = async (userId: string, poolId: string): Prom
 /** Join requests for one pool, optionally filtered by status. */
 export const listJoinRequests = async (userId: string, poolId: string, status?: string): Promise<ModeratorJoinRequest[]> => {
   const query = status ? `?status=${encodeURIComponent(status)}` : "";
-  return dataOf(
+  const data = dataOf(
     await backendFetch<BackendEnvelope<ModeratorJoinRequest[]>>(`/groupPools/${poolId}/requests/${userId}${query}`),
     "load join requests",
   );
+  return Array.isArray(data) ? data : [];
 };
 
 /** Membership record from the members endpoint. Status is ACTIVE for current members. */
@@ -89,7 +90,8 @@ export interface PoolMemberRecord {
 /** Active members of a pool, read from membership records (up to 100). */
 export const listPoolMembers = async (poolId: string): Promise<PoolMemberRecord[]> => {
   const body = await backendFetch<{ success?: boolean; data?: PoolMemberRecord[] }>(`/${poolId}/members?limit=100`);
-  return (body.data ?? []).filter((member) => member.status === "ACTIVE");
+  const members = Array.isArray(body.data) ? body.data : [];
+  return members.filter((member) => member.status === "ACTIVE");
 };
 
 /** Approves a join request; the requester is then asked to fund and complete the join. */
