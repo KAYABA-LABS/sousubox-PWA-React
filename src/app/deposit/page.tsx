@@ -67,8 +67,6 @@ export default function DepositPage() {
         .finally(() => {
           setLoadingProfile(false);
         });
-    } else {
-      setLoadingProfile(false);
     }
   }, [userId, isLoaded, user, router]);
 

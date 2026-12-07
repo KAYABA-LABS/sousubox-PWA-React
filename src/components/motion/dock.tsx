@@ -1,11 +1,11 @@
 "use client";
 
 import React, { createContext, useContext, useRef } from "react";
-import { motion, useMotionValue, useSpring, useTransform, motionValue } from "framer-motion";
+import { motion, useMotionValue, useSpring, useTransform, motionValue, type MotionValue } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 const DockContext = createContext<{
-  mouseX: any;
+  mouseX: MotionValue<number>;
   size: number;
 }>({
   mouseX: motionValue(Infinity),
@@ -96,7 +96,7 @@ export function DockItem({
 
   return (
     <Component
-      ref={ref as any}
+      ref={ref}
       onClick={onClick}
       aria-label={ariaLabel}
       style={{

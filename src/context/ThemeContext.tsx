@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useSyncExternalStore, ReactNode } from "react";
 import { lightTheme, darkTheme, type Theme, type ThemeMode } from "@/lib/theme";
 
 interface ThemeContextType {
@@ -12,21 +12,37 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [mode, setModeState] = useState<ThemeMode>("light");
+const STORAGE_KEY = "Sousubox-theme";
+const listeners = new Set<() => void>();
 
-  useEffect(() => {
-    const saved = localStorage.getItem("Sousubox-theme") as ThemeMode | null;
-    const initial = saved ?? "light";
-    setModeState(initial);
-    document.documentElement.classList.toggle("dark", initial === "dark");
+/** Reads the saved theme mode, defaulting to light. */
+function readMode(): ThemeMode {
+  return (localStorage.getItem(STORAGE_KEY) as ThemeMode | null) ?? "light";
+}
+
+/** Subscribes a component to theme changes, including changes in other tabs. */
+function subscribe(onChange: () => void) {
+  listeners.add(onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    listeners.delete(onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  // Server snapshot is light so hydration matches; the saved mode applies on the client.
+  const mode = useSyncExternalStore(subscribe, readMode, () => "light" as ThemeMode);
+
+  const setMode = useCallback((newMode: ThemeMode) => {
+    localStorage.setItem(STORAGE_KEY, newMode);
+    document.documentElement.classList.toggle("dark", newMode === "dark");
+    listeners.forEach((notify) => notify());
   }, []);
 
-  const setMode = (newMode: ThemeMode) => {
-    setModeState(newMode);
-    localStorage.setItem("Sousubox-theme", newMode);
-    document.documentElement.classList.toggle("dark", newMode === "dark");
-  };
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", mode === "dark");
+  }, [mode]);
 
   const toggleTheme = () => {
     setMode(mode === "light" ? "dark" : "light");
