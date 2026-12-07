@@ -4,9 +4,7 @@ import { motion } from "framer-motion";
 import { useMemo, Suspense, useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Clock, CheckCircle2, XCircle, ShieldAlert, ArrowRight, Info, Loader2 } from "lucide-react";
-import { useUser } from "@clerk/nextjs";
-import { useAuth } from "@/lib/session";
-import { isDevMode } from "@/lib/dev";
+import { useAuth, useUser } from "@/lib/session";
 import { api, getApiUserId } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
@@ -56,7 +54,7 @@ function DepositStatusContent() {
 
   useEffect(() => {
     if (!isLoaded) return;
-    if (!userId && !isDevMode()) {
+    if (!userId) {
       router.push("/signin");
       return;
     }

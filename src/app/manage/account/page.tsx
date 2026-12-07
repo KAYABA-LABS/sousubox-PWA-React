@@ -4,9 +4,7 @@ import { motion } from "framer-motion";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Copy, CheckCircle2 } from "lucide-react";
-import { useUser } from "@clerk/nextjs";
-import { useAuth } from "@/lib/session";
-import { isDevMode } from "@/lib/dev";
+import { useAuth, useUser } from "@/lib/session";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
@@ -28,7 +26,7 @@ export default function ManageAccountPage() {
 
   useEffect(() => {
     if (!isLoaded) return;
-    if (!userId && !isDevMode()) {
+    if (!userId) {
       router.push("/signin");
       return;
     }

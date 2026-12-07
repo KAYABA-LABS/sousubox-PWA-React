@@ -16,8 +16,10 @@ export default function Error({
 }) {
   const router = useRouter();
 
+  // Keeps the raw error out of the UI; the detail goes to the console for debugging.
   useEffect(() => {
-    toast.error(error.message || "Something went wrong");
+    console.error(error);
+    toast.error("Something went wrong. Please try again.");
   }, [error]);
 
   return (
@@ -28,7 +30,7 @@ export default function Error({
         </div>
         <h1 className="text-xl font-bold text-sb-ink mb-2">Something Went Wrong</h1>
         <p className="text-sm text-sb-ink-2 mb-6">
-          {error.message || "An unexpected error occurred. Please try again."}
+          We could not load this page. Try again, or go back to your dashboard.
         </p>
         <div className="flex gap-3">
           <Button variant="secondary" onClick={() => reset()} className="flex-1">

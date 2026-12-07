@@ -6,9 +6,8 @@ import { toast } from "sonner";
 import { Badge, Button, Card, CardHeader, EmptyNote, InitialsAvatar, ProgressBar, Skeleton } from "@/components/ds";
 import type { ReferralHistory, UserReferral, UserStats } from "@/lib/api";
 import { humanizeEnum, initialsOf } from "@/lib/format";
-import { isDevMode } from "@/lib/dev";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { useProfileService } from "@/services/profileService";
+import { getReferralHistory } from "@/services/profileService";
 
 /** Plain-language label for a 0–1000 reputation score. */
 function reputationLabel(score: number) {
@@ -134,21 +133,20 @@ function milestoneLabel(eventType: ReferralHistory["referrals"][number]["events"
 /** Referred users and earned milestones, loaded from the paginated backend history. */
 export function ReferralHistoryPanel() {
   const { dbUserId, isLoaded } = useCurrentUser();
-  const profileService = useProfileService();
   const [page, setPage] = useState(1);
   const [retryCount, setRetryCount] = useState(0);
   const requestKey = `${dbUserId}:${page}:${retryCount}`;
   const [response, setResponse] = useState<{ key: string; history?: ReferralHistory; error?: string } | null>(null);
   useEffect(() => {
-    if (!isLoaded || (!dbUserId && !isDevMode())) return;
+    if (!isLoaded || !dbUserId) return;
     let cancelled = false;
-    profileService.getReferralHistory(dbUserId, page, 10).then((history) => {
+    getReferralHistory(dbUserId, page, 10).then((history) => {
       if (!cancelled) setResponse({ key: requestKey, history });
     }).catch(() => {
       if (!cancelled) setResponse({ key: requestKey, error: "We couldn't load referral history. Try again." });
     });
     return () => { cancelled = true; };
-  }, [dbUserId, isLoaded, page, profileService, requestKey]);
+  }, [dbUserId, isLoaded, page, requestKey]);
 
   const history = response?.key === requestKey ? response.history ?? null : null;
   const error = response?.key === requestKey ? response.error : null;

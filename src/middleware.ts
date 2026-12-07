@@ -1,5 +1,5 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
-import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 
 const isPublicRoute = createRouteMatcher([
   "/",
@@ -12,7 +12,6 @@ const isPublicRoute = createRouteMatcher([
   "/terms",
   "/splash",
   "/onboarding",
-  "/dev/bypass",
 ]);
 
 const withClerkAuth = clerkMiddleware(async (auth, request) => {
@@ -47,18 +46,7 @@ const withClerkAuth = clerkMiddleware(async (auth, request) => {
   }
 });
 
-export default function middleware(request: NextRequest, event: NextFetchEvent) {
-  if (process.env.NEXT_PUBLIC_DEV_BYPASS === "true") {
-    if (request.nextUrl.pathname === "/signin" || request.nextUrl.pathname === "/signup") {
-      const url = request.nextUrl.clone();
-      url.pathname = "/dashboard";
-      return NextResponse.redirect(url);
-    }
-    return NextResponse.next();
-  }
-
-  return withClerkAuth(request, event);
-}
+export default withClerkAuth;
 
 export const config = {
   matcher: [

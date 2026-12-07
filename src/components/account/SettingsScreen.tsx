@@ -61,8 +61,8 @@ export function SettingsScreen() {
             <ListRow label="ATM limits" href="/settings/atm-limits" />
           </SettingsCard>
           <SettingsCard icon={CreditCard} title="Cards & merchants">
-            <ListRow label="Virtual cards" href="/settings/virtual-cards" />
-            <ListRow label="Physical card" href="/settings/physical-card" />
+            <ListRow label="Virtual cards" value="Not available yet" />
+            <ListRow label="Physical card" value="Not available yet" />
             <ListRow label="Blocked merchants" href="/settings/blocked-merchants" />
             <ListRow label="Merchant categories" href="/settings/merchant-categories" />
           </SettingsCard>

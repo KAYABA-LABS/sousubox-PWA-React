@@ -4,9 +4,7 @@ import { motion } from "framer-motion";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Share2, Check } from "lucide-react";
-import { useUser } from "@clerk/nextjs";
-import { useAuth } from "@/lib/session";
-import { isDevMode } from "@/lib/dev";
+import { useAuth, useUser } from "@/lib/session";
 import QRCode from "qrcode";
 
 export default function MyQRPage() {
@@ -21,7 +19,7 @@ export default function MyQRPage() {
 
   useEffect(() => {
     if (!isLoaded) return;
-    if (!databaseUserId && !isDevMode()) {
+    if (!databaseUserId) {
       router.push("/signin");
       return;
     }

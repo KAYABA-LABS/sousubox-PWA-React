@@ -5,7 +5,6 @@ import { useAuth } from "@/lib/session";
 import { PiggyBank } from "lucide-react";
 import { Badge, Card, CardHeader, EmptyNote, ListRow, Skeleton } from "@/components/ds";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { isDevMode } from "@/lib/dev";
 import { formatGHS } from "@/lib/format";
 import { getSavingsAccount, type SavingsAccountSummary } from "@/services/savingsAccountService";
 import { maskTail } from "@/components/account/useAccountData";
@@ -23,7 +22,7 @@ export function SavingsAccountCard() {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!isLoaded || (!userId && !isDevMode())) return;
+    if (!isLoaded || !userId) return;
     let cancelled = false;
     getSavingsAccount(dbUserId)
       .then((account) => {

@@ -7,7 +7,6 @@ import { useKycService } from "@/services/kycService";
 import { useProfileService } from "@/services/profileService";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import type { FundingSource, KycStatus, UserProfile, UserReferral, UserStats } from "@/lib/api";
-import { isDevMode } from "@/lib/dev";
 
 export interface AccountData {
   isLoading: boolean;
@@ -35,7 +34,7 @@ export function useAccountData(): AccountData {
   });
 
   useEffect(() => {
-    if (!isLoaded || (!userId && !isDevMode())) return;
+    if (!isLoaded || !userId) return;
     let cancelled = false;
     Promise.all([
       userService.getUserProfile(dbUserId).catch(() => null),

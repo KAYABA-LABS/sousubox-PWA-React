@@ -4,9 +4,7 @@ import { motion } from "framer-motion";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Mail, Lock, Shield, CheckCircle2 } from "lucide-react";
-import { useUser } from "@clerk/nextjs";
-import { useAuth } from "@/lib/session";
-import { isDevMode } from "@/lib/dev";
+import { useAuth, useUser } from "@/lib/session";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
@@ -21,7 +19,7 @@ export default function ManageSecurityPage() {
 
   useEffect(() => {
     if (!isLoaded) return;
-    if (!databaseUserId && !isDevMode()) {
+    if (!databaseUserId) {
       router.push("/signin");
       return;
     }

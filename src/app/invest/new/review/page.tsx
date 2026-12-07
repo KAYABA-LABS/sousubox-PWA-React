@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { useAuth } from "@/lib/session";
 import { useSavingsService } from "@/services/savingsService";
-import { isDevMode } from "@/lib/dev";
 import {
   ArrowLeft,
   Loader2,
@@ -49,7 +48,7 @@ export default function PlanReviewPage() {
 
 
   const handleSubmit = async () => {
-    if (!userId && !isDevMode()) return;
+    if (!userId) return;
     setIsSubmitting(true);
     setError("");
     try {
@@ -97,7 +96,7 @@ export default function PlanReviewPage() {
         </motion.div>
         <h1 className="text-2xl font-bold text-sb-ink mb-2">Plan Activated</h1>
         <p className="text-sm text-sb-ink-2 text-center mb-6">
-          Your {plan.name} instrument is active. Automatic contributions are not enabled by the backend yet.
+          Your {plan.name} instrument is active. Automatic contributions aren’t switched on yet, so add money yourself when you’re ready.
         </p>
         <Button
           onClick={() => router.push("/invest")}

@@ -45,9 +45,7 @@ export function GroupPoolMemberWorkspace({ refreshKey, onRequestChanged }: { ref
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [openActivityPoolId, setOpenActivityPoolId] = useState<string | null>(null);
-  const hasAccountIdentity = authLoaded && userLoaded && Boolean(
-    (userId && dbUserId) || process.env.NEXT_PUBLIC_DEV_BYPASS === "true",
-  );
+  const hasAccountIdentity = authLoaded && userLoaded && Boolean(userId && dbUserId);
   const effectiveUserId = dbUserId || "";
 
   const loadRequests = useCallback(async () => {
@@ -118,7 +116,7 @@ export function GroupPoolMemberWorkspace({ refreshKey, onRequestChanged }: { ref
     }
   };
   const handleRepay = async (poolId: string, poolName: string, outstanding: number) => {
-    if (!window.confirm(`Repay group-pool debt for ${poolName}? The backend will use available checking balance, up to ${formatGHS(outstanding)}.`)) return;
+    if (!window.confirm(`Repay group-pool debt for ${poolName}? This uses your available checking balance, up to ${formatGHS(outstanding)}.`)) return;
     setDebtAction(poolId);
     setActionError(null);
     setActionMessage(null);

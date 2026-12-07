@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowUp, History, TrendingUp, Zap } from "lucide-react";
-import { Card, CardHeader, EmptyNote, HeroCard, IconTile, LinkButton, ProTipCard, Skeleton, TextLink } from "@/components/ds";
+import { Card, CardHeader, EmptyNote, HeroCard, IconTile, LinkButton, ProTipCard, Skeleton } from "@/components/ds";
 import { formatSignedGHS } from "@/lib/format";
 import { INVEST_ENABLED } from "@/lib/features";
 import { newPlanHref } from "@/lib/plans";
@@ -10,7 +10,7 @@ import type { HomeData } from "./useHomeData";
 function RecentActivity({ data }: { data: HomeData }) {
   return (
     <Card>
-      <CardHeader icon={History} title="Recent Activity" action={<TextLink href="/activity">See all</TextLink>} />
+      <CardHeader icon={History} title="Recent Activity" />
       <ul className="mt-4 flex flex-col">
         {data.isLoading &&
           [0, 1, 2].map((i) => (

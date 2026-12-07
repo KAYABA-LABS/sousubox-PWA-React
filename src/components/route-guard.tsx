@@ -2,9 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useUser } from "@clerk/nextjs";
-import { useAuth } from "@/lib/session";
-import { isDevMode } from "@/lib/dev";
+import { useAuth, useUser } from "@/lib/session";
 
 interface RouteGuardProps {
   children: React.ReactNode;
@@ -25,7 +23,7 @@ export function RouteGuard({
   useEffect(() => {
     if (!isLoaded) return;
 
-    if (!databaseUserId && !isDevMode()) {
+    if (!databaseUserId) {
       router.push(redirectTo);
       return;
     }

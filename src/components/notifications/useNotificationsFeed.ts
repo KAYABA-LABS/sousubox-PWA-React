@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/lib/session";
 import { toast } from "sonner";
-import { isDevMode } from "@/lib/dev";
 import { notificationsApi, type NotificationItem } from "@/lib/notifications";
 
 const PREVIEW_LIMIT = 6;
@@ -12,7 +11,7 @@ const COUNT_POLL_MS = 60_000;
 /** Latest notifications and unread count for the top-bar menu. */
 export function useNotificationsFeed() {
   const { userId, isLoaded } = useAuth();
-  const canLoad = isLoaded && (Boolean(userId) || isDevMode());
+  const canLoad = isLoaded && Boolean(userId);
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);

@@ -3,8 +3,8 @@ import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { useAuth } from "@/lib/session";
+import { toast } from "sonner";
 import { useSavingsService } from "@/services/savingsService";
-import { isDevMode } from "@/lib/dev";
 import { Button } from "@/components/ui/button";
 import {
   ArrowLeft,
@@ -14,6 +14,13 @@ import {
   DollarSign,
   Clock,
 } from "lucide-react";
+const TYPE_COLORS: Record<string, string> = {
+  FLEXIBLE_SAVINGS: "#009961",
+  TIMELOCK_VAULT: "#4A80F0",
+  TARGET_FUND: "#F59E0B",
+  AUTOSAVE: "#7C3AED",
+};
+
 export default function ActivePlanDetailPage() {
   const router = useRouter();
   const params = useParams();
@@ -25,7 +32,7 @@ export default function ActivePlanDetailPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   const loadPlan = async () => {
-    if (!userId && !isDevMode()) return;
+    if (!userId) return;
     try {
       const data = await savingsService.getInstrumentById(userId || "", planId);
       setPlan(data as Record<string, unknown>);
@@ -36,7 +43,7 @@ export default function ActivePlanDetailPage() {
   };
 
   useEffect(() => {
-    if (!isLoaded || (!userId && !isDevMode()) || !planId) return;
+    if (!isLoaded || !userId || !planId) return;
     loadPlan();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoaded, userId, planId]);

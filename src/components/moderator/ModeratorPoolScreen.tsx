@@ -6,7 +6,6 @@ import { useAuth } from "@/lib/session";
 import { ArrowLeft } from "lucide-react";
 import { Card, EmptyNote, PageHeading, Skeleton } from "@/components/ds";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { isDevMode } from "@/lib/dev";
 import type { GroupPoolSwap, ModeratedGroupPoolOverview } from "@/lib/api";
 import { groupPoolService } from "@/services/groupPoolService";
 import { listJoinRequests, listPoolMembers, type ModeratorJoinRequest, type PoolMemberRecord } from "@/services/moderatorService";
@@ -51,12 +50,14 @@ export function ModeratorPoolScreen({ poolId }: { poolId: string }) {
       }
       setState({ status: "ready", data: { pool, requests, members, swaps } });
     } catch (cause) {
-      setState({ status: "error", message: cause instanceof Error ? cause.message : "Could not load this pool." });
+      // Detail goes to the console; the screen shows plain copy only.
+      console.error(cause);
+      setState({ status: "error", message: "We could not load this pool. Try again in a moment." });
     }
   }, [dbUserId, poolId]);
 
   useEffect(() => {
-    if (!isLoaded || (!userId && !isDevMode())) return;
+    if (!isLoaded || !userId) return;
     // Loads once the signed-in user and pool id are known; the screen is then shown from the fetch result.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
@@ -70,6 +71,7 @@ export function ModeratorPoolScreen({ poolId }: { poolId: string }) {
 
       {state.status === "loading" && (
         <Card className="flex flex-col gap-3">
+          <p role="status" className="sr-only">Loading this pool…</p>
           <Skeleton className="h-7 w-56" />
           <Skeleton className="h-28 w-full" />
         </Card>

@@ -3,7 +3,8 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { useSignUp, useUser } from "@clerk/nextjs";
+import { useSignUp } from "@clerk/nextjs";
+import { useUser } from "@/lib/session";
 import { PhoneCodeSwitcher } from "@/components/ui/phone-code-switcher";
 import { api } from "@/lib/api";
 import { useCountdown, formatCountdown } from "@/hooks/use-countdown";

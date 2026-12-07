@@ -16,7 +16,7 @@ export default function PhysicalCard() {
         <div className="bg-sb-surface rounded-2xl p-6 text-center">
           <CreditCard className="w-8 h-8 text-sb-ink-2 mx-auto mb-4" />
           <h1 className="text-xl font-bold text-sb-ink mb-2">Physical Card</h1>
-          <p className="text-sb-ink-2">Card information is not available from the backend yet.</p>
+          <p className="text-sb-ink-2">Physical cards aren’t available yet. Your wallet and pools work as usual.</p>
         </div>
       </div>
     </div>

@@ -15,6 +15,20 @@ import { usePoolsData } from "./usePoolsData";
 
 type Tab = "mine" | "discover";
 
+/** Shown when a pool list failed to load; offers a retry instead of an empty state. */
+function LoadFailed({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <Card>
+      <div role="alert" className="flex flex-col items-start gap-3">
+        <p className="text-[14px] text-sb-ink-2">{message}</p>
+        <button type="button" onClick={onRetry} className={buttonClass("primary", "lg")}>
+          Try again
+        </button>
+      </div>
+    </Card>
+  );
+}
+
 /** Grid of skeleton cards while a list loads. */
 function GridSkeleton() {
   return (
@@ -81,7 +95,6 @@ export function PoolsScreen() {
         ]}
       />
       <GroupPoolInvitePreview onRequestSubmitted={() => setGroupPoolRefreshKey((key) => key + 1)} />
-      <GroupPoolMemberWorkspace refreshKey={groupPoolRefreshKey} onRequestChanged={() => setGroupPoolRefreshKey((key) => key + 1)} />
       {query && (
         <p className="text-[14px] text-sb-ink-2">
           Showing pools matching “{params.get("q")}”.{" "}
@@ -97,6 +110,8 @@ export function PoolsScreen() {
             <SectionHeader icon={UsersRound} title="My pools" />
             {mineLoading ? (
               <GridSkeleton />
+            ) : pools.mineFailed ? (
+              <LoadFailed message="We couldn't load your pools. Check your connection and try again." onRetry={pools.reload} />
             ) : active.length + joined.length === 0 ? (
               <Card>
                 <EmptyNote>You haven&apos;t joined a pool yet. Discover one below to start saving with others.</EmptyNote>
@@ -112,10 +127,14 @@ export function PoolsScreen() {
               </div>
             )}
           </section>
+          {/* Join requests and debt follow the user's own pools, so those come first. */}
+          <GroupPoolMemberWorkspace refreshKey={groupPoolRefreshKey} onRequestChanged={() => setGroupPoolRefreshKey((key) => key + 1)} />
           <section className="flex flex-col gap-4">
             <SectionHeader icon={Compass} title="Popular to join" action={<TextLink href="/pools?tab=discover">Discover</TextLink>} />
             {pools.discover === null ? (
               <GridSkeleton />
+            ) : pools.discoverFailed ? (
+              <LoadFailed message="We couldn't load pools to join. Try again in a moment." onRetry={pools.reload} />
             ) : discover.length === 0 ? (
               <Card>
                 <EmptyNote>No pools are open to join right now. New circles appear here as they launch.</EmptyNote>
@@ -134,6 +153,8 @@ export function PoolsScreen() {
           <SectionHeader icon={Compass} title="Open pools" />
           {pools.discover === null ? (
             <GridSkeleton />
+          ) : pools.discoverFailed ? (
+            <LoadFailed message="We couldn't load pools to join. Try again in a moment." onRetry={pools.reload} />
           ) : discover.length ? (
             <div className="grid gap-4 md:grid-cols-2">
               {discover.map((pool, i) => (

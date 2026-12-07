@@ -3,10 +3,8 @@
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { useUser } from "@clerk/nextjs";
-import { useAuth } from "@/lib/session";
+import { useAuth, useUser } from "@/lib/session";
 import { useKycService } from "@/services/kycService";
-import { isDevMode } from "@/lib/dev";
 import { ArrowLeft, Shield, CheckCircle, XCircle, Clock, Loader2, AlertCircle, HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -113,7 +111,7 @@ function KycPageContent() {
   // so guard it here once Clerk has loaded on the client.
   useEffect(() => {
     if (!isLoaded) return;
-    if (!userId && !isDevMode()) {
+    if (!userId) {
       router.replace(`/signin?redirect_url=${encodeURIComponent("/kyc")}`);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -121,7 +119,7 @@ function KycPageContent() {
 
   useEffect(() => {
     if (!isLoaded || !isUserLoaded) return;
-    if (!userId && !isDevMode()) return;
+    if (!userId) return;
     if (showReturnModal) return;
 
     const loadKycStatus = async () => {
@@ -157,7 +155,7 @@ function KycPageContent() {
   };
 
   const handleStartVerification = async () => {
-    if (!userId && !isDevMode()) return;
+    if (!userId) return;
     setIsCreating(true);
     try {
       const session = await kycService.createSession(effectiveUserId, {

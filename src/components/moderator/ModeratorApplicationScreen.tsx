@@ -5,7 +5,6 @@ import { useAuth } from "@/lib/session";
 import { CheckCircle2, Clock, FileText, ShieldAlert, Users } from "lucide-react";
 import { Badge, Card, CardHeader, EmptyNote, LinkButton, PageHeading, Skeleton } from "@/components/ds";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { isDevMode } from "@/lib/dev";
 import type { ModeratorApplicationStatus } from "@/lib/api";
 import { getModeratorApplication } from "@/services/moderatorService";
 import { ModeratorApplicationForm } from "./ModeratorApplicationForm";
@@ -41,7 +40,7 @@ export function ModeratorApplicationScreen() {
   }, [dbUserId]);
 
   useEffect(() => {
-    if (!isLoaded || (!userId && !isDevMode())) return;
+    if (!isLoaded || !userId) return;
     // Loads once the signed-in user is known; the status is then shown from the fetch result.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();

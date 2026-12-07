@@ -3,10 +3,8 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Loader2 } from "lucide-react";
-import { useUser } from "@clerk/nextjs";
-import { useAuth } from "@/lib/session";
+import { useAuth, useUser } from "@/lib/session";
 import { toast } from "sonner";
-import { isDevMode } from "@/lib/dev";
 import { useUserService } from "@/services/userService";
 
 export default function PersonalSettings() {
@@ -21,7 +19,7 @@ export default function PersonalSettings() {
   const [email, setEmail] = useState("");
   useEffect(() => {
     if (!isLoaded) return;
-    if (!databaseUserId && !isDevMode()) {
+    if (!databaseUserId) {
       router.push("/signin");
       return;
     }
@@ -37,7 +35,7 @@ export default function PersonalSettings() {
   }, [userId, isLoaded, user, router]);
 
   const handleSave = async () => {
-    if (!databaseUserId && !isDevMode()) return;
+    if (!databaseUserId) return;
     setIsSaving(true);
 
     try {
@@ -87,13 +85,6 @@ export default function PersonalSettings() {
           <input
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full bg-gray-50 dark:bg-sb-canvas rounded-xl p-3 text-sb-ink"
-          />
-
-          <label className="text-sm text-sb-ink-2">Phone (optional)</label>
-          <input
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
             className="w-full bg-gray-50 dark:bg-sb-canvas rounded-xl p-3 text-sb-ink"
           />
 

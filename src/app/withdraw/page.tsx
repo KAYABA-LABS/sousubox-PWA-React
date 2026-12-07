@@ -3,14 +3,13 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { isDevMode } from "@/lib/dev";
 import { Button } from "@/components/ui/button";
 export default function WithdrawPage() {
   const router = useRouter();
   const { isLoaded, dbUserId } = useCurrentUser();
 
   useEffect(() => {
-    if (isLoaded && !dbUserId && !isDevMode()) router.push("/signin");
+    if (isLoaded && !dbUserId) router.push("/signin");
   }, [dbUserId, isLoaded, router]);
 
   return (

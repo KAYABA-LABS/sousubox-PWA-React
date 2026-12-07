@@ -45,7 +45,7 @@ export default function ActionsPage() {
       <main className="flex-1 overflow-auto">
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
           <div className="px-5 py-16 text-center">
-            <p className="text-sb-ink-2">Live actions will appear when backend data is available.</p>
+            <p className="text-sb-ink-2">Actions aren’t available yet. Check your Inbox for updates on your pools and payments.</p>
           </div>
         </motion.div>
       </main>

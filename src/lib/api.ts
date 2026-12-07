@@ -3,14 +3,7 @@ const serverApiBase = configuredApiBase.endsWith("/api/v1") ? configuredApiBase 
 const API_BASE = typeof window === "undefined" ? serverApiBase : "/api/backend";
 
 let authTokenGetter: (() => Promise<string | null>) | null = null;
-
-/** Local dev bypass user id (NEXT_PUBLIC_DEV_USERID), or null outside dev bypass. */
-export function devBypassUserId(): string | null {
-  return process.env.NEXT_PUBLIC_DEV_BYPASS === "true" ? process.env.NEXT_PUBLIC_DEV_USERID || null : null;
-}
-
-// Default to the dev user so requests made before AuthTokenProvider's effect runs still carry an id.
-let apiUserIdGetter: (() => string | null) | null = devBypassUserId;
+let apiUserIdGetter: (() => string | null) | null = null;
 
 export function setAuthTokenGetter(getter: () => Promise<string | null>) {
   authTokenGetter = getter;
@@ -21,9 +14,9 @@ export function getApiAuthToken() {
 export function setApiUserIdGetter(getter: () => string | null) {
   apiUserIdGetter = getter;
 }
-/** Restores the default user id getter (dev bypass user, or none). */
+/** Clears the user id getter. */
 export function resetApiUserIdGetter() {
-  apiUserIdGetter = devBypassUserId;
+  apiUserIdGetter = null;
 }
 
 function resolveUserId(userId: string) {

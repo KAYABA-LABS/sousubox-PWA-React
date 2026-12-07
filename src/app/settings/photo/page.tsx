@@ -3,9 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Camera, Loader2, Upload } from "lucide-react";
-import { useUser } from "@clerk/nextjs";
-import { useAuth } from "@/lib/session";
-import { isDevMode } from "@/lib/dev";
+import { useAuth, useUser } from "@/lib/session";
 import { useUserService } from "@/services/userService";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -56,7 +54,7 @@ export default function ProfilePhotoSettings() {
 
   useEffect(() => {
     if (!isLoaded) return;
-    if (!databaseUserId && !isDevMode()) {
+    if (!databaseUserId) {
       router.push("/signin");
       return;
     }
@@ -116,7 +114,7 @@ export default function ProfilePhotoSettings() {
   };
 
   const handleSave = async () => {
-    if (!databaseUserId && !isDevMode()) {
+    if (!databaseUserId) {
       router.push("/signin");
       return;
     }

@@ -3,8 +3,7 @@
 import { motion } from "framer-motion";
 import { Suspense, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useUser } from "@clerk/nextjs";
-import { useAuth } from "@/lib/session";
+import { useAuth, useUser } from "@/lib/session";
 import {
   ArrowLeft,
   Check,
@@ -17,7 +16,6 @@ import {
   Smartphone,
 } from "lucide-react";
 import { api, getApiUserId, type FundingSource, type FundingSourceNetwork, type MomoChargeResult, type MomoChargeStatus } from "@/lib/api";
-import { isDevMode } from "@/lib/dev";
 import { getNetworkLabel, maskLast4, extractLast4 } from "@/lib/momo";
 import { useUserService } from "@/services/userService";
 import { Button } from "@/components/ui/button";
@@ -82,7 +80,7 @@ function DepositAmountContent() {
 
   useEffect(() => {
     if (!isLoaded) return;
-    if (!userId && !isDevMode()) router.push("/signin");
+    if (!userId) router.push("/signin");
   }, [isLoaded, userId, router]);
 
   const formatAmount = (value: string) => {

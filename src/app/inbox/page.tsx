@@ -17,7 +17,6 @@ import {
 } from "lucide-react";
 import { MobileNav } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
-import { isDevMode } from "@/lib/dev";
 import {
   notificationsApi,
   type NotificationCategory,
@@ -85,13 +84,15 @@ export default function InboxPage() {
         append ? Promise.resolve(null) : notificationsApi.getUnreadCount(),
       ]);
       if (requestId !== requestIdRef.current) return;
+      // A malformed page yields no items rather than crashing the whole inbox.
       const page = feed.data;
+      const pageItems = Array.isArray(page?.items) ? page.items : [];
       setNotifications((current) => {
-        const items = append ? [...current, ...page.items] : page.items;
+        const items = append ? [...current, ...pageItems] : pageItems;
         return [...new Map(items.map((item) => [item.id, item])).values()];
       });
-      setNextCursor(page.pageInfo.nextCursor);
-      setHasMore(page.pageInfo.hasMore);
+      setNextCursor(page?.pageInfo?.nextCursor ?? null);
+      setHasMore(page?.pageInfo?.hasMore ?? false);
       if (unread) setUnreadCount(unread.data.unreadCount);
     } catch (cause) {
       if (requestId !== requestIdRef.current) return;
@@ -108,7 +109,7 @@ export default function InboxPage() {
 
   useEffect(() => {
     if (!isLoaded) return;
-    if (!userId && !isDevMode()) {
+    if (!userId) {
       router.replace("/signin");
       return;
     }

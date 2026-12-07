@@ -3,9 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Phone, ShieldAlert, Loader2 } from "lucide-react";
-import { useUser } from "@clerk/nextjs";
-import { useAuth } from "@/lib/session";
-import { isDevMode } from "@/lib/dev";
+import { useAuth, useUser } from "@/lib/session";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -30,7 +28,7 @@ export default function AddMobileMoneyAccount() {
 
   useEffect(() => {
     if (!isLoaded) return;
-    if (!databaseUserId && !isDevMode()) {
+    if (!databaseUserId) {
       router.push("/signin");
     }
   }, [isLoaded, databaseUserId, router]);

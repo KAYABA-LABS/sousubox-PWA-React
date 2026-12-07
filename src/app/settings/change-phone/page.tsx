@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { useUser } from "@clerk/nextjs";
-import { useAuth } from "@/lib/session";
+import { useAuth, useUser } from "@/lib/session";
 import { ArrowLeft, Loader2, Phone, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

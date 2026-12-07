@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { useAuth } from "@/lib/session";
 import { useSavingsService } from "@/services/savingsService";
-import { isDevMode } from "@/lib/dev";
 import { ArrowLeft, TrendingUp, Loader2, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -22,7 +21,7 @@ export default function PortfolioPage() {
   const [balanceVisible, setBalanceVisible] = useState(true);
 
   const loadPortfolio = async () => {
-    if (!userId && !isDevMode()) return;
+    if (!userId) return;
     try {
       const data = await savingsService.getSavingsGoals(userId || "");
       setGoals(data);
@@ -33,7 +32,7 @@ export default function PortfolioPage() {
   };
 
   useEffect(() => {
-    if (!isLoaded || (!userId && !isDevMode())) return;
+    if (!isLoaded || !userId) return;
     loadPortfolio();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoaded, userId]);

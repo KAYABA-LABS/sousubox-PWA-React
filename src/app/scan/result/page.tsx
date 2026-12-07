@@ -4,9 +4,7 @@ import { motion } from "framer-motion";
 import { useState, useEffect, useMemo, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, User, DollarSign } from "lucide-react";
-import { useUser } from "@clerk/nextjs";
-import { useAuth } from "@/lib/session";
-import { isDevMode } from "@/lib/dev";
+import { useAuth, useUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +37,7 @@ function ScanResultContent() {
 
   useEffect(() => {
     if (!isLoaded) return;
-    if (!databaseUserId && !isDevMode()) {
+    if (!databaseUserId) {
       router.push("/signin");
     }
   }, [databaseUserId, isLoaded, user, router]);

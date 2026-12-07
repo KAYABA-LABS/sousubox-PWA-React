@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { useAuth } from "@/lib/session";
 import { useSavingsService } from "@/services/savingsService";
-import { isDevMode } from "@/lib/dev";
 import {
   ArrowLeft,
   Loader2,
@@ -49,12 +48,11 @@ export default function PlanSetupPage() {
   const numericAmount = parseFloat(amount) || 0;
   const numericTarget = parseFloat(targetAmount) || 0;
 
-  const projectedReturn = null;
 
-  const canSubmit = name.trim() && numericAmount >= plan.minAmount && (userId || isDevMode());
+  const canSubmit = name.trim() && numericAmount >= plan.minAmount && userId;
 
   const handleSubmit = async () => {
-    if (!canSubmit || (!userId && !isDevMode())) return;
+    if (!canSubmit || !userId) return;
     setIsSubmitting(true);
     setError("");
 
@@ -106,7 +104,7 @@ export default function PlanSetupPage() {
         </motion.div>
         <h1 className="text-2xl font-bold text-sb-ink mb-2">Plan Activated</h1>
         <p className="text-sm text-sb-ink-2 text-center">
-          Your {plan.name} instrument is active. Automatic contributions are not enabled by the backend yet.
+          Your {plan.name} instrument is active. Automatic contributions aren’t switched on yet, so add money yourself when you’re ready.
         </p>
       </main>
     );
@@ -162,12 +160,6 @@ export default function PlanSetupPage() {
               <p className="text-[10px] text-gray-900/60">Starting amount</p>
               <p className="text-sm font-semibold text-gray-900">
                 GH₵ {numericAmount > 0 ? numericAmount.toLocaleString() : "—"}
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="text-[10px] text-gray-900/60">Projected (12mo)</p>
-              <p className="text-sm font-semibold text-gray-900">
-                {projectedReturn ? `GH₵ ${projectedReturn.total}` : "—"}
               </p>
             </div>
           </div>

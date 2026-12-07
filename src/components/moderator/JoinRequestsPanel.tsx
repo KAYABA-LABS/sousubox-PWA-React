@@ -188,23 +188,26 @@ function MembersList({
                   </button>
                 </div>
               )}
-              <ReasonDialog
-                trigger={
-                  <Button type="button" variant="outline" className="min-h-9 rounded-full text-[13px] text-sb-danger">
-                    Remove
-                  </Button>
-                }
-                title={`Remove ${nameOf(member)}?`}
-                description="They leave the pool and their contributions and reserves are handled under the pool rules."
-                confirmLabel="Remove member"
-                destructive
-                onConfirm={(reason) =>
-                  runModeratorAction("Member removed", () => removeMember(userId, poolId, member.userId, reason || undefined)).then((ok) => {
-                    if (ok) void onChanged();
-                    return ok;
-                  })
-                }
-              />
+              {/* A moderator cannot remove themselves from their own pool. */}
+              {member.userId !== userId && (
+                <ReasonDialog
+                  trigger={
+                    <Button type="button" variant="outline" className="min-h-9 rounded-full text-[13px] text-sb-danger">
+                      Remove
+                    </Button>
+                  }
+                  title={`Remove ${nameOf(member)}?`}
+                  description="They leave the pool and their contributions and reserves are handled under the pool rules."
+                  confirmLabel="Remove member"
+                  destructive
+                  onConfirm={(reason) =>
+                    runModeratorAction("Member removed", () => removeMember(userId, poolId, member.userId, reason || undefined)).then((ok) => {
+                      if (ok) void onChanged();
+                      return ok;
+                    })
+                  }
+                />
+              )}
             </li>
           ))}
         </ul>

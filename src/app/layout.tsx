@@ -5,6 +5,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { AuthTokenProvider } from "@/components/AuthTokenProvider";
 import { SWRegistration } from "@/components/SWRegistration";
 import { ThemeProvider } from "@/context/ThemeContext";
+import { ReducedMotionProvider } from "@/components/motion/ReducedMotionProvider";
 import { Toaster } from "@/components/ui/sonner";
 import "./Index.css";
 
@@ -35,13 +36,6 @@ export const viewport: Viewport = {
   ],
 };
 
-const devBypass = process.env.NEXT_PUBLIC_DEV_BYPASS === "true";
-
-if (devBypass && typeof window === "undefined") {
-  // Server-side: log that bypass is active
-  console.log("[DEV] Clerk authentication bypassed");
-}
-
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -57,7 +51,7 @@ export default function RootLayout({
             Skip to main content
           </a>
           <div id="app-root">
-            {children}
+            <ReducedMotionProvider>{children}</ReducedMotionProvider>
           </div>
           <Toaster position="top-center" />
           <SWRegistration />
@@ -66,8 +60,6 @@ export default function RootLayout({
       </html>
     </ThemeProvider>
   );
-
-  // if (devBypass) return content;
 
   return (
     <ClerkProvider>

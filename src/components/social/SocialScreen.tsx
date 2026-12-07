@@ -145,7 +145,7 @@ export function SocialScreen() {
                 <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-sb-tint text-sb-brand-700"><UsersRound className="size-5" /></span>
                 <div>
                   <h2 className="text-[16px] font-semibold text-sb-ink">A community built on shared circles</h2>
-                  <p className="mt-1 text-[14px] text-sb-ink-2">Suggestions come from people in your active pools. Follow and unfollow only takes effect after the server confirms it.</p>
+                  <p className="mt-1 text-[14px] text-sb-ink-2">Suggestions come from people in your active pools. Follow and unfollow take effect once confirmed, so it may take a moment.</p>
                 </div>
               </div>
               <div className="flex flex-wrap gap-2" role="tablist" aria-label="Community lists">

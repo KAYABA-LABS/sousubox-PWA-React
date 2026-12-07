@@ -5,7 +5,6 @@ import { useAuth } from "@/lib/session";
 import { useSavingsService } from "@/services/savingsService";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import type { SavingsGoal } from "@/lib/api";
-import { isDevMode } from "@/lib/dev";
 
 export interface PlansData {
   isLoading: boolean;
@@ -27,7 +26,7 @@ export function usePlansData(enabled = true): PlansData {
   const [error, setError] = useState(false);
 
   useEffect(() => {
-    if (!enabled || !isLoaded || (!userId && !isDevMode())) return;
+    if (!enabled || !isLoaded || !userId) return;
     let cancelled = false;
     savingsService
       .getSavingsGoals(dbUserId)

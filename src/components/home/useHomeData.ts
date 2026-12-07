@@ -13,7 +13,6 @@ import {
   type UserProfile,
   type UserRecentContribution,
 } from "@/lib/api";
-import { isDevMode } from "@/lib/dev";
 
 export interface HomeData {
   isLoading: boolean;
@@ -40,7 +39,7 @@ export function useHomeData(): HomeData {
   });
 
   useEffect(() => {
-    if (!isLoaded || (!userId && !isDevMode())) return;
+    if (!isLoaded || !userId) return;
     let cancelled = false;
 
     /** Fetch all Home sources in parallel and merge whatever succeeds. */

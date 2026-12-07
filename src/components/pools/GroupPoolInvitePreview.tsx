@@ -64,7 +64,7 @@ function PoolPreviewDetails({ pool, code, userId, onRequestSent }: { pool: Group
       setSubmitError(error?.code === "INSUFFICIENT_FUNDS"
         ? `You need ${formatGHS(pool.joinAmount)} available in checking to request membership.`
         : error?.code === "REQUEST_ALREADY_OPEN" ? "You already have an open request for this pool. Refresh your requests to see its status."
-          : error?.code === "REQUEST_REJECTED" ? "Your earlier request was declined. The backend does not allow a new request for this pool."
+          : error?.code === "REQUEST_REJECTED" ? "Your earlier request was declined. You can’t send a new request to this pool. Ask the moderator or look for another pool."
             : error?.code === "MODERATOR_OWN_POOL" ? "You moderate this pool and cannot join your own pool."
               : error?.message || "We could not send your request. Please try again.");
     } finally {
@@ -188,15 +188,14 @@ export function GroupPoolInvitePreview({ onRequestSubmitted }: { onRequestSubmit
   const [pool, setPool] = useState<GroupPoolPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (open) inputRef.current?.focus();
   }, [open]);
 
-  const hasAccountIdentity = authLoaded && userLoaded && Boolean(
-    (userId && dbUserId) || process.env.NEXT_PUBLIC_DEV_BYPASS === "true",
-  );
+  const hasAccountIdentity = authLoaded && userLoaded && Boolean(userId && dbUserId);
 
   const refreshGroupPreview = useCallback(async () => {
     setRefreshKey((key) => key + 1);
@@ -212,7 +211,7 @@ export function GroupPoolInvitePreview({ onRequestSubmitted }: { onRequestSubmit
   const previewInvite = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isLoading) return;
-    if (!hasAccountIdentity || (!dbUserId && process.env.NEXT_PUBLIC_DEV_BYPASS !== "true")) {
+    if (!hasAccountIdentity || !dbUserId) {
       setError("Sign in and finish linking your account before looking up an invite.");
       return;
     }
@@ -285,9 +284,7 @@ export function GroupPoolInvitePreview({ onRequestSubmitted }: { onRequestSubmit
               <p id="group-pool-invite-help" className="mt-1.5 text-[12px] text-sb-ink-2">
                 {authLoaded && userLoaded && !hasAccountIdentity
                   ? "Sign in and link your account to preview an invite."
-                  : process.env.NEXT_PUBLIC_DEV_BYPASS === "true" && !dbUserId
-                    ? "Using the configured local development account."
-                    : "Invite codes contain 8 letters or numbers."}
+                  : "Invite codes contain 8 letters or numbers."}
               </p>
             </div>
             <Button type="submit" size="md" disabled={code.length !== 8 || isLoading} className="w-full sm:w-auto">

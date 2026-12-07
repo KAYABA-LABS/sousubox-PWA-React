@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { ArrowUpRight, Plus, Send, Wallet } from "lucide-react";
 import { LinkButton, Skeleton } from "@/components/ds";
 import type { UserCheckingAccount } from "@/lib/api";
@@ -9,17 +8,18 @@ interface BalanceCardProps {
   isLoading: boolean;
 }
 
-/** Round outlined icon action on the balance card. */
-function CircleAction({ href, label, icon: Icon }: { href: string; label: string; icon: typeof Send }) {
+/** Round outlined icon action shown disabled, with its reason, until the feature launches. */
+function DisabledAction({ label, icon: Icon }: { label: string; icon: typeof Send }) {
   return (
-    <Link
-      href={href}
-      aria-label={label}
-      title={label}
-      className="flex size-10 items-center justify-center rounded-full border border-white/25 text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
+    <button
+      type="button"
+      disabled
+      aria-label={`${label} (not available yet)`}
+      title={`${label} isn’t available yet`}
+      className="flex size-10 cursor-not-allowed items-center justify-center rounded-full border border-white/15 text-white/40"
     >
       <Icon aria-hidden="true" className="size-[18px]" strokeWidth={1.75} />
-    </Link>
+    </button>
   );
 }
 
@@ -59,9 +59,10 @@ export function BalanceCard({ account, isLoading }: BalanceCardProps) {
           <LinkButton href="/deposit" variant="light" icon={Plus} className="h-10 px-4">
             Add money
           </LinkButton>
-          <CircleAction href="/withdraw" label="Withdraw" icon={ArrowUpRight} />
-          <CircleAction href="/transfer" label="Send money" icon={Send} />
+          <DisabledAction label="Withdraw" icon={ArrowUpRight} />
+          <DisabledAction label="Send money" icon={Send} />
         </div>
+        <p className="mt-2 text-[12px] text-white/60">Withdrawals and sending money aren’t available yet. Add money and join pools in the meantime.</p>
       </div>
 
       <div className="flex flex-col justify-center gap-5 md:border-l md:border-white/10 md:pl-8">

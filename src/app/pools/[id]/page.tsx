@@ -3,12 +3,10 @@
 import React, { Suspense, useState, useEffect } from "react";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { useUser } from "@clerk/nextjs";
-import { useAuth } from "@/lib/session";
+import { useAuth, useUser } from "@/lib/session";
 import { usePoolService } from "@/services/poolService";
 import { ApiError } from "@/lib/api";
 import type { ActivePoolDetails, JoinedPoolDetails } from "@/lib/api";
-import { isDevMode } from "@/lib/dev";
 import { ArrowLeft, Users, Calendar, Loader2, Landmark, Info, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { PoolCycleHeroCard } from "@/components/pools/PoolCycleHeroCard";
@@ -56,7 +54,7 @@ function PoolDetailContent() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isLoaded || (!databaseUserId && !isDevMode()) || !poolId) return;
+    if (!isLoaded || !databaseUserId || !poolId) return;
 
     const load = async () => {
       setIsLoading(true);

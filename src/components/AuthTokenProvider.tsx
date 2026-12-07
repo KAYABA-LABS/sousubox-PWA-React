@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { useUser } from "@clerk/nextjs";
-import { useAuth } from "@/lib/session";
-import { devBypassUserId, resetApiUserIdGetter, setApiUserIdGetter, setAuthTokenGetter } from "@/lib/api";
+import { useAuth, useUser } from "@/lib/session";
+import { resetApiUserIdGetter, setApiUserIdGetter, setAuthTokenGetter } from "@/lib/api";
 
 export function AuthTokenProvider({ children }: { children: React.ReactNode }) {
   const { getToken } = useAuth();
@@ -14,7 +13,7 @@ export function AuthTokenProvider({ children }: { children: React.ReactNode }) {
     setApiUserIdGetter(() => {
       const databaseUserId = user?.unsafeMetadata?.userId;
       if (typeof databaseUserId === "string") return databaseUserId;
-      return devBypassUserId();
+      return null;
     });
 
     return () => {

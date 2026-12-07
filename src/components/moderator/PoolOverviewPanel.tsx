@@ -105,28 +105,31 @@ export function PoolOverviewPanel({ userId, data, onChanged }: PanelProps) {
             Add to bond
           </Button>
         </div>
-        <p className="text-[12px] text-sb-ink-2">A paused pool resumes once the bond covers every missed day.</p>
+        {pool.status === "PAUSED" && (
+          <p className="text-[12px] text-sb-ink-2">A paused pool resumes once the bond covers every missed day.</p>
+        )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-sb-line pt-5">
-        <div>
-          <p className="text-[14px] font-semibold text-sb-ink">Extend the forming deadline</p>
-          <p className="text-[12px] text-sb-ink-2">You can extend it once while the pool is forming.</p>
+      {forming && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-sb-line pt-5">
+          <div>
+            <p className="text-[14px] font-semibold text-sb-ink">Extend the forming deadline</p>
+            <p className="text-[12px] text-sb-ink-2">You can extend it once while the pool is forming.</p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() =>
+              runModeratorAction("Deadline extended", () => extendFormingDeadline(userId, pool.id)).then((ok) => {
+                if (ok) void onChanged();
+              })
+            }
+            className="min-h-10 rounded-full"
+          >
+            Extend deadline
+          </Button>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!forming}
-          onClick={() =>
-            runModeratorAction("Deadline extended", () => extendFormingDeadline(userId, pool.id)).then((ok) => {
-              if (ok) void onChanged();
-            })
-          }
-          className="min-h-10 rounded-full"
-        >
-          Extend deadline
-        </Button>
-      </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-sb-line pt-5">
         <div>

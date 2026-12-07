@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { isDevMode } from "@/lib/dev";
 import { createGroupPool, type GroupPoolDraft, type PayoutOrderType } from "@/services/moderatorService";
 
 const ORDER_OPTIONS: { value: PayoutOrderType; label: string; hint: string }[] = [
@@ -46,7 +45,7 @@ export function CreateGroupPoolForm() {
   /** Sends the draft and opens the new pool on success. */
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!isLoaded || (!userId && !isDevMode())) return;
+    if (!isLoaded || !userId) return;
     const found: string[] = [];
     if (draft.name.trim().length === 0) found.push("Give the pool a name.");
     if (!(draft.contributionAmount > 0)) found.push("Enter the daily contribution amount.");

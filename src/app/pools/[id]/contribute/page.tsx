@@ -5,7 +5,6 @@ import { useRouter, useParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/lib/session";
 import { api } from "@/lib/api";
-import { isDevMode } from "@/lib/dev";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -55,7 +54,7 @@ export default function PoolContributePage() {
   }, [isLoaded, poolId]);
 
   const handleContribute = async () => {
-    if ((!userId && !isDevMode()) || !poolId) return;
+    if (!userId || !poolId) return;
     const numAmount = parseFloat(amount);
     if (isNaN(numAmount) || numAmount <= 0) {
       toast.error("Please enter a valid amount");
