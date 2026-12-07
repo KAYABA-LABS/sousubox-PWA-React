@@ -3,7 +3,8 @@
 import { motion } from "framer-motion";
 import { Suspense, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useAuth, useUser } from "@clerk/nextjs";
+import { useUser } from "@clerk/nextjs";
+import { useAuth } from "@/lib/session";
 import {
   ArrowLeft,
   Check,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useAuth } from "@clerk/nextjs";
+import { useAuth } from "@/lib/session";
 import { useUserService } from "@/services/userService";
 import { useKycService } from "@/services/kycService";
 import { useProfileService } from "@/services/profileService";

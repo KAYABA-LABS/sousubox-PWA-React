@@ -5,7 +5,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useAuth } from "@clerk/nextjs";
+import { useAuth } from "@/lib/session";
 import { Ticket } from "lucide-react";
 import { Badge, Button, Card } from "@/components/ds";
 import { useCurrentUser } from "@/hooks/use-current-user";

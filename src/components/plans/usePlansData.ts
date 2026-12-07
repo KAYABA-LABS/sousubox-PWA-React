@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useAuth } from "@clerk/nextjs";
+import { useAuth } from "@/lib/session";
 import { useSavingsService } from "@/services/savingsService";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import type { SavingsGoal } from "@/lib/api";

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { BarChart3, ChevronRight, ShieldAlert, UsersRound, type LucideIcon } from "lucide-react";
 import { Card, EmptyNote, IconTile, LinkButton, SectionHeader, Skeleton, TextLink } from "@/components/ds";
 import { PoolFeatureCard } from "@/components/pools/PoolFeatureCard";
+import { SavingsAccountCard } from "@/components/savings/SavingsAccountCard";
 import { SAVINGS_PRODUCTS, newPlanHref } from "@/lib/plans";
 import { greetingForNow } from "@/lib/format";
 import { INVEST_ENABLED } from "@/lib/features";
@@ -105,7 +106,7 @@ export function HomeMain({ data }: { data: HomeData }) {
       </section>
 
       <section className="flex flex-col gap-4">
-        <SectionHeader icon={BarChart3} title="Your Savings" action={INVEST_ENABLED ? <TextLink href="/plans">See all</TextLink> : undefined} />
+        <SectionHeader icon={BarChart3} title="Your Savings" />
         {INVEST_ENABLED ? (
           <div className="grid gap-3 sm:grid-cols-3">
             {SAVINGS_PRODUCTS.slice(0, 3).map((product) => (
@@ -119,12 +120,7 @@ export function HomeMain({ data }: { data: HomeData }) {
             ))}
           </div>
         ) : (
-          <Card className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <EmptyNote>Personal plans are being prepared. Save together by joining a circle.</EmptyNote>
-            <Link href="/pools?tab=discover" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-[14px] font-semibold text-sb-brand-700 hover:bg-sb-tint focus-visible:outline-2 focus-visible:outline-sb-brand-600">
-              Explore pools <ChevronRight aria-hidden="true" className="size-4" />
-            </Link>
-          </Card>
+          <SavingsAccountCard />
         )}
       </section>
     </>

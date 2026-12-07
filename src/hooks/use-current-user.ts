@@ -2,6 +2,7 @@
 
 import { useUser } from "@clerk/nextjs";
 import { initialsOf } from "@/lib/format";
+import { devBypassUserId } from "@/lib/api";
 
 /**
  * Signed-in user as the app shell needs it: the backend user id stored in Clerk
@@ -11,7 +12,7 @@ import { initialsOf } from "@/lib/format";
 export function useCurrentUser() {
   const { user, isLoaded } = useUser();
   const metaId = user?.unsafeMetadata?.userId;
-  const dbUserId = typeof metaId === "string" ? metaId : "";
+  const dbUserId = typeof metaId === "string" ? metaId : devBypassUserId() ?? "";
   const firstName = user?.firstName ?? "";
   const lastName = user?.lastName ?? "";
   return {

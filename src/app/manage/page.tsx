@@ -7,9 +7,25 @@ import {
   TrendingUp,
   FileText,
   ChevronRight,
+  LayoutGrid,
+  Users,
 } from "lucide-react";
 
 const manageTiles = [
+  {
+    id: "moderator",
+    title: "Moderator",
+    description: "Apply to run group pools for your community",
+    icon: Users,
+    route: "/manage/moderator",
+  },
+  {
+    id: "group-pools",
+    title: "Moderator console",
+    description: "Manage the group pools you run",
+    icon: LayoutGrid,
+    route: "/manage/group-pools",
+  },
   // {
   //   id: "account",
   //   title: "Account details",

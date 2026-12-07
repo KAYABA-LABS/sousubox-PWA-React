@@ -1,18 +1,19 @@
 "use client";
 
-import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useClerk } from "@clerk/nextjs";
-import { Bell, ChevronDown, LogOut, Search, Settings, UserRound } from "lucide-react";
+import { ChevronDown, LogOut, Search, Settings, UserRound } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { InitialsAvatar } from "@/components/ds";
+import { NotificationsMenu } from "@/components/notifications/NotificationsMenu";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { BrandMark } from "./Sidebar";
 
@@ -48,26 +49,38 @@ function SearchBox() {
 
 /** Avatar with a menu for profile, settings and signing out. */
 function AccountMenu() {
-  const { initials } = useCurrentUser();
+  const { initials, firstName, lastName } = useCurrentUser();
   const { signOut } = useClerk();
   const router = useRouter();
+  const name = `${firstName} ${lastName}`.trim() || "Your account";
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="flex items-center gap-3 rounded-full focus-visible:outline-2 focus-visible:outline-sb-brand-500">
+      <DropdownMenuTrigger className="flex items-center gap-2 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sb-brand-500">
         <InitialsAvatar initials={initials} />
-        <ChevronDown aria-hidden="true" className="hidden size-5 text-sb-ink sm:block" strokeWidth={1.75} />
+        <ChevronDown aria-hidden="true" className="hidden size-5 text-sb-ink-2 transition-transform data-[state=open]:rotate-180 sm:block" strokeWidth={1.75} />
         <span className="sr-only">Open account menu</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
-        <DropdownMenuItem onSelect={() => router.push("/profile")}>
-          <UserRound className="size-4" /> Profile
+      <DropdownMenuContent align="end" sideOffset={10} className="w-60 rounded-2xl p-2 shadow-(--sb-shadow-pop)">
+        <DropdownMenuLabel className="flex items-center gap-3 px-2 py-2">
+          <InitialsAvatar initials={initials} size="xs" />
+          <span className="min-w-0">
+            <span className="block truncate text-[14px] font-semibold text-sb-ink">{name}</span>
+            <span className="block text-[12px] font-normal text-sb-ink-2">Signed in</span>
+          </span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator className="my-1 bg-sb-line" />
+        <DropdownMenuItem onSelect={() => router.push("/profile")} className="gap-3 rounded-xl px-3 py-2.5 text-[14px] text-sb-ink">
+          <UserRound aria-hidden="true" className="size-4 text-sb-ink-2" /> Profile
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => router.push("/settings")}>
-          <Settings className="size-4" /> Settings
+        <DropdownMenuItem onSelect={() => router.push("/settings")} className="gap-3 rounded-xl px-3 py-2.5 text-[14px] text-sb-ink">
+          <Settings aria-hidden="true" className="size-4 text-sb-ink-2" /> Settings
         </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => signOut({ redirectUrl: "/signin" })}>
-          <LogOut className="size-4" /> Sign out
+        <DropdownMenuSeparator className="my-1 bg-sb-line" />
+        <DropdownMenuItem
+          onSelect={() => signOut({ redirectUrl: "/signin" })}
+          className="gap-3 rounded-xl px-3 py-2.5 text-[14px] text-sb-danger focus:bg-sb-danger-tint focus:text-sb-danger"
+        >
+          <LogOut aria-hidden="true" className="size-4" /> Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -85,13 +98,7 @@ export function TopBar() {
         <SearchBox />
       </div>
       <div className="flex items-center gap-4 sm:gap-6">
-        <Link
-          href="/inbox"
-          aria-label="Notifications"
-          className="flex size-11 items-center justify-center rounded-full text-sb-ink hover:bg-sb-surface-2 focus-visible:outline-2 focus-visible:outline-sb-brand-500"
-        >
-          <Bell aria-hidden="true" className="size-6" strokeWidth={1.6} />
-        </Link>
+        <NotificationsMenu />
         <AccountMenu />
       </div>
     </div>

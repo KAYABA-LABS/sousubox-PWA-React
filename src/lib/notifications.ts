@@ -1,4 +1,4 @@
-import { ApiError, getApiAuthToken, type BackendEnvelope } from "@/lib/api";
+import { ApiError, getApiAuthToken, getApiUserId, type BackendEnvelope } from "@/lib/api";
 
 export type NotificationCategory =
   | "SYSTEM"
@@ -82,11 +82,14 @@ export interface MarkNotificationsReadResult {
 
 async function notificationFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = await getApiAuthToken();
+  // Local dev bypass has no Clerk token; the backend accepts this header only when ALLOW_DEV_USER_HEADER is set.
+  const devUserId = process.env.NEXT_PUBLIC_DEV_BYPASS === "true" ? getApiUserId() : null;
   const response = await fetch(`/api/backend${path}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(devUserId ? { "X-Dev-User-Id": devUserId } : {}),
       ...options.headers,
     },
   });

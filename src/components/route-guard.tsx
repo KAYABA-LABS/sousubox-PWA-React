@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAuth, useUser } from "@clerk/nextjs";
+import { useUser } from "@clerk/nextjs";
+import { useAuth } from "@/lib/session";
 import { isDevMode } from "@/lib/dev";
 
 interface RouteGuardProps {

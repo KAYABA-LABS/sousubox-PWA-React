@@ -3,7 +3,8 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Loader2 } from "lucide-react";
-import { useAuth, useUser } from "@clerk/nextjs";
+import { useUser } from "@clerk/nextjs";
+import { useAuth } from "@/lib/session";
 import { toast } from "sonner";
 import { isDevMode } from "@/lib/dev";
 import { useUserService } from "@/services/userService";

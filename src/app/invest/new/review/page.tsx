@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { useAuth } from "@clerk/nextjs";
+import { useAuth } from "@/lib/session";
 import { useSavingsService } from "@/services/savingsService";
 import { isDevMode } from "@/lib/dev";
 import {

@@ -3,7 +3,8 @@
 import React, { Suspense, useState, useEffect } from "react";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { useAuth, useUser } from "@clerk/nextjs";
+import { useUser } from "@clerk/nextjs";
+import { useAuth } from "@/lib/session";
 import { usePoolService } from "@/services/poolService";
 import { ApiError } from "@/lib/api";
 import type { ActivePoolDetails, JoinedPoolDetails } from "@/lib/api";
@@ -14,7 +15,8 @@ import { PoolCycleHeroCard } from "@/components/pools/PoolCycleHeroCard";
 import { ContributionStatusCard } from "@/components/pools/ContributionStatusCard";
 import { MyContributionStatusCard } from "@/components/pools/MyContributionStatusCard";
 import { PoolActivityTabs } from "@/components/pools/PoolActivityTabs";
-import { currentCycleMemberStatuses, groupCompletedCycles, payoutRows } from "@/components/pools/activePoolDerivations";
+import { LeavePoolPanel } from "@/components/pools/LeavePoolPanel";
+import { currentCycleMemberStatuses, groupCompletedCycles, memberContributionProgress, payoutRows } from "@/components/pools/activePoolDerivations";
 
 function formatLongDate(value: string | null) {
   if (!value) return null;
@@ -118,7 +120,11 @@ function PoolDetailContent() {
   return viewMode === "active" && activeDetails ? (
     <ActiveView details={activeDetails} onBack={() => router.back()} onContribute={() => router.push(`/pools/${poolId}/contribute`)} />
   ) : joinedDetails ? (
-    <JoinedView details={joinedDetails} onBack={() => router.back()} />
+    <JoinedView
+      details={joinedDetails}
+      onBack={() => router.back()}
+      leave={databaseUserId ? { userId: databaseUserId, poolId, onLeft: () => router.push("/pools") } : null}
+    />
   ) : null;
 }
 
@@ -204,6 +210,7 @@ function ActiveView({
           entries={currentCycleEntries}
           contributedCount={details.contributedCount}
           totalMembers={details.totalMembers}
+          progress={memberContributionProgress(details)}
         />
 
         {details.myContribution && (
@@ -237,7 +244,16 @@ function ActiveView({
   );
 }
 
-function JoinedView({ details, onBack }: { details: JoinedPoolDetails; onBack: () => void }) {
+/** Joined pool that has not started: membership details and, while forming, the leave action. */
+function JoinedView({
+  details,
+  onBack,
+  leave,
+}: {
+  details: JoinedPoolDetails;
+  onBack: () => void;
+  leave: { userId: string; poolId: string; onLeft: () => void } | null;
+}) {
   const startLabel = formatLongDate(details.startDate);
 
   return (
@@ -284,6 +300,8 @@ function JoinedView({ details, onBack }: { details: JoinedPoolDetails; onBack: (
             </span>
           </div>
         </div>
+
+        {leave && <LeavePoolPanel userId={leave.userId} poolId={leave.poolId} onLeft={leave.onLeft} />}
 
         <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-[24px] p-5">
           <div className="flex items-start gap-3">

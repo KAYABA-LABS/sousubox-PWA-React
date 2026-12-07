@@ -3,7 +3,14 @@ const serverApiBase = configuredApiBase.endsWith("/api/v1") ? configuredApiBase 
 const API_BASE = typeof window === "undefined" ? serverApiBase : "/api/backend";
 
 let authTokenGetter: (() => Promise<string | null>) | null = null;
-let apiUserIdGetter: (() => string | null) | null = null;
+
+/** Local dev bypass user id (NEXT_PUBLIC_DEV_USERID), or null outside dev bypass. */
+export function devBypassUserId(): string | null {
+  return process.env.NEXT_PUBLIC_DEV_BYPASS === "true" ? process.env.NEXT_PUBLIC_DEV_USERID || null : null;
+}
+
+// Default to the dev user so requests made before AuthTokenProvider's effect runs still carry an id.
+let apiUserIdGetter: (() => string | null) | null = devBypassUserId;
 
 export function setAuthTokenGetter(getter: () => Promise<string | null>) {
   authTokenGetter = getter;
@@ -13,6 +20,10 @@ export function getApiAuthToken() {
 }
 export function setApiUserIdGetter(getter: () => string | null) {
   apiUserIdGetter = getter;
+}
+/** Restores the default user id getter (dev bypass user, or none). */
+export function resetApiUserIdGetter() {
+  apiUserIdGetter = devBypassUserId;
 }
 
 function resolveUserId(userId: string) {
@@ -300,8 +311,11 @@ export interface ActivePoolPayoutEntry {
   projected: boolean;
 }
 
+/** One contribution due from one member on one day of the pool schedule. */
 export interface ActivePoolContributionEntry {
   cycleNumber: number;
+  dayNumber: number;
+  dueDate: string | null;
   user: PoolMemberRef;
   amount: number;
   cycleStatus: string;
@@ -1029,27 +1043,9 @@ export const api = {
       `/mobileMoneyPayment/${encodeURIComponent(reference)}/status?userId=${encodeURIComponent(resolveUserId(userId))}`
     ),
 
-  // Withdrawals
-  requestWithdrawal: (userId: string, data: {
-    amount: number;
-    fundingSource: FundingSourceIdentifier;
-    metadata?: Record<string, unknown>;
-  }) =>
-    apiFetch<BackendEnvelope<Record<string, unknown>>>("/requestWithdrawal", {
-      method: "POST",
-      body: JSON.stringify({ userId: resolveUserId(userId), ...data }),
-    }),
-
   // Pool Contributions
   contributeToPool: (userId: string, poolId: string, amount: number) =>
     apiFetch<BackendEnvelope<Record<string, unknown>>>(`/${resolveUserId(userId)}/${poolId}/contribute`, {
-      method: "POST",
-      body: JSON.stringify({ amount }),
-    }),
-
-  // Savings Contributions
-  contributeToSavings: (userId: string, instrumentId: string, amount: number) =>
-    apiFetch<BackendEnvelope<Record<string, unknown>>>(`/contribute/${resolveUserId(userId)}/${instrumentId}`, {
       method: "POST",
       body: JSON.stringify({ amount }),
     }),

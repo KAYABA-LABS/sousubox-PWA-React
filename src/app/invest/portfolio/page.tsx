@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { useAuth } from "@clerk/nextjs";
+import { useAuth } from "@/lib/session";
 import { useSavingsService } from "@/services/savingsService";
 import { isDevMode } from "@/lib/dev";
 import { ArrowLeft, TrendingUp, Loader2, Eye, EyeOff } from "lucide-react";

@@ -24,11 +24,14 @@ interface MemberAvatarProps {
   size?: keyof typeof SIZE_CLASSES;
   muted?: boolean;
   className?: string;
+  /** Short text shown under the avatar, such as contribution progress "3/7". */
+  caption?: string;
 }
 
-export function MemberAvatar({ user, status, size = "sm", muted, className }: MemberAvatarProps) {
+/** Member avatar with an optional caption below it. */
+export function MemberAvatar({ user, status, size = "sm", muted, className, caption }: MemberAvatarProps) {
   const name = memberName(user);
-  return (
+  const avatar = (
     <Avatar
       role="img"
       aria-label={name}
@@ -45,5 +48,12 @@ export function MemberAvatar({ user, status, size = "sm", muted, className }: Me
         {memberInitials(user)}
       </AvatarFallback>
     </Avatar>
+  );
+  if (!caption) return avatar;
+  return (
+    <div className="flex flex-col items-center gap-1">
+      {avatar}
+      <span className="text-[10px] font-semibold text-sb-ink-2 tabular-nums">{caption}</span>
+    </div>
   );
 }

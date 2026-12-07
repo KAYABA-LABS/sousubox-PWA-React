@@ -31,5 +31,6 @@ export function useProfileService() {
       }
       return result.data;
     },
+    getReferralHistory,
   }), []);
 }

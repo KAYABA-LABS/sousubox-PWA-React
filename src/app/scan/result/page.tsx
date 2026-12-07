@@ -4,7 +4,8 @@ import { motion } from "framer-motion";
 import { useState, useEffect, useMemo, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, User, DollarSign } from "lucide-react";
-import { useAuth, useUser } from "@clerk/nextjs";
+import { useUser } from "@clerk/nextjs";
+import { useAuth } from "@/lib/session";
 import { isDevMode } from "@/lib/dev";
 
 export const dynamic = "force-dynamic";

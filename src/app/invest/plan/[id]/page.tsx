@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { useAuth } from "@clerk/nextjs";
+import { useAuth } from "@/lib/session";
 import { useSavingsService } from "@/services/savingsService";
 import { isDevMode } from "@/lib/dev";
 import { Button } from "@/components/ui/button";

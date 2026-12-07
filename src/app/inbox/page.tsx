@@ -3,7 +3,7 @@
 import { motion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAuth } from "@clerk/nextjs";
+import { useAuth } from "@/lib/session";
 import { toast } from "sonner";
 import {
   Bell,
@@ -22,8 +22,14 @@ import {
   notificationsApi,
   type NotificationCategory,
   type NotificationItem,
-  type NotificationTarget,
 } from "@/lib/notifications";
+import {
+  categoryLabel,
+  formatTimeAgo,
+  notificationHref,
+  notificationTone,
+  TONE_STYLES,
+} from "@/lib/notification-presentation";
 
 type CategoryFilter = "ALL" | NotificationCategory;
 type StatusFilter = "all" | "unread" | "read";
@@ -40,52 +46,6 @@ const CATEGORY_FILTERS: Array<{ value: CategoryFilter; label: string }> = [
   { value: "SECURITY", label: "Security" },
   { value: "SOCIAL", label: "Social" },
 ];
-
-const DESTINATIONS: Partial<Record<NotificationTarget, (params: Record<string, string>) => string>> = {
-  WALLET: () => "/dashboard",
-  PROFILE: () => "/profile",
-  KYC: () => "/kyc",
-  FUNDING_SOURCES: () => "/settings/linked-accounts",
-  POOL: (params) => params.poolId ? `/pools/${encodeURIComponent(params.poolId)}` : "/pools",
-  GROUP_POOL: (params) => params.poolId ? `/pools/${encodeURIComponent(params.poolId)}` : "/pools",
-  GROUP_POOL_REQUESTS: (params) => params.poolId ? `/pools/${encodeURIComponent(params.poolId)}` : "/pools",
-  GROUP_POOL_ORDER: (params) => params.poolId ? `/pools/${encodeURIComponent(params.poolId)}` : "/pools",
-  GROUP_POOL_SWAPS: (params) => params.poolId ? `/pools/${encodeURIComponent(params.poolId)}` : "/pools",
-  MODERATOR_POOL: (params) => params.poolId ? `/pools/${encodeURIComponent(params.poolId)}` : "/pools",
-  POOL_DEBT: () => "/pools",
-  GROUP_POOL_DEBTS: () => "/pools",
-  REFERRALS: () => "/profile",
-  FOLLOWERS: () => "/profile",
-  NOTIFICATIONS: () => "/inbox",
-  SUPPORT_TICKET: (params) => params.ticketId ? `/support/${encodeURIComponent(params.ticketId)}` : "/support",
-};
-
-function formatTimeAgo(timestamp: string): string {
-  const timestampMs = new Date(timestamp).getTime();
-  if (!Number.isFinite(timestampMs)) return "";
-  const diffInMinutes = Math.max(0, Math.floor((Date.now() - timestampMs) / 60_000));
-  if (diffInMinutes < 1) return "Just now";
-  if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
-  const diffInHours = Math.floor(diffInMinutes / 60);
-  if (diffInHours < 24) return `${diffInHours}h ago`;
-  const diffInDays = Math.floor(diffInHours / 24);
-  if (diffInDays < 7) return `${diffInDays}d ago`;
-  const diffInWeeks = Math.floor(diffInDays / 7);
-  if (diffInWeeks < 4) return `${diffInWeeks}w ago`;
-  const diffInMonths = Math.floor(diffInDays / 30);
-  if (diffInMonths < 12) return `${diffInMonths}mo ago`;
-  return `${Math.floor(diffInDays / 365)}y ago`;
-}
-
-function categoryLabel(category: NotificationCategory): string {
-  return category.toLowerCase().replaceAll("_", " ");
-}
-
-function priorityClass(priority: NotificationItem["priority"]): string {
-  return priority === "HIGH" || priority === "CRITICAL"
-    ? "text-red-600 dark:text-red-400"
-    : "text-sb-ink-2";
-}
 
 export default function InboxPage() {
   const router = useRouter();
@@ -163,7 +123,8 @@ export default function InboxPage() {
       requestIdRef.current += 1;
       setLoading(false);
       setLoadingMore(false);
-      setNotifications((current) => current.filter((item) => item.isRead));
+      // Under "Unread" the list empties; otherwise rows stay visible, now marked read.
+      setNotifications((current) => status === "unread" ? [] : current.map((item) => ({ ...item, isRead: true })));
       if (status === "unread") {
         setNextCursor(null);
         setHasMore(false);
@@ -181,8 +142,8 @@ export default function InboxPage() {
 
   const openNotification = async (item: NotificationItem) => {
     const action = item.action;
-    const destination = action ? DESTINATIONS[action.target] : undefined;
-    if (action && !destination) {
+    const href = notificationHref(action);
+    if (action && !href) {
       toast.info("This notification has no available destination yet");
       return;
     }
@@ -209,7 +170,7 @@ export default function InboxPage() {
       }
     }
 
-    if (action && destination) router.push(destination(action.params));
+    if (href) router.push(href);
   };
 
   const markRead = async (item: NotificationItem) => {
@@ -325,7 +286,9 @@ export default function InboxPage() {
           ) : (
             <div className="space-y-3">
               {notifications.map((notification, index) => {
-                const isUrgent = notification.priority === "HIGH" || notification.priority === "CRITICAL";
+                const tone = TONE_STYLES[notificationTone(notification.priority)];
+                const ToneIcon = tone.icon;
+                const showWallet = tone === TONE_STYLES.normal && (notification.category === "TRANSACTION" || notification.category === "PAYOUT");
                 return (
                   <motion.article
                     key={notification.id}
@@ -334,15 +297,15 @@ export default function InboxPage() {
                     transition={{ delay: Math.min(index, 6) * 0.04 }}
                     className={`relative overflow-hidden rounded-2xl border bg-sb-surface p-4 sm:p-5 ${notification.isRead ? "border-sb-line" : "border-sb-brand-600/30"}`}
                   >
-                    {!notification.isRead && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-sb-brand-600" />}
+                    {!notification.isRead && <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${tone.bar}`} />}
                     <div className="flex items-start gap-3.5 pl-1">
-                      <div className={`mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl ${isUrgent ? "bg-red-500/10 text-red-600 dark:text-red-400" : "bg-sb-tint text-sb-brand-700 dark:bg-sb-brand-500/10 dark:text-sb-brand-400"}`}>
-                        {isUrgent ? <ShieldAlert aria-hidden="true" className="size-5" /> : notification.category === "TRANSACTION" || notification.category === "PAYOUT" ? <Wallet aria-hidden="true" className="size-5" /> : <Bell aria-hidden="true" className="size-5" />}
+                      <div className={`mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl ${tone.iconWrap}`}>
+                        {showWallet ? <Wallet aria-hidden="true" className="size-5" /> : <ToneIcon aria-hidden="true" className="size-5" />}
                       </div>
                       <div className="min-w-0 flex-1 pr-1">
                         <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className={`text-[10px] font-semibold uppercase tracking-wider ${priorityClass(notification.priority)}`}>
-                            {notification.priority === "LOW" ? categoryLabel(notification.category) : `${notification.priority.toLowerCase()} · ${categoryLabel(notification.category)}`}
+                          <span className={`text-[10px] font-bold uppercase tracking-wider ${tone.text}`}>
+                            {`${tone.label} · ${categoryLabel(notification.category)}`}
                           </span>
                           <span aria-hidden="true" className="text-sb-ink-3">·</span>
                           <time dateTime={notification.createdAt} className="inline-flex items-center gap-1 text-xs text-sb-ink-2">

@@ -68,7 +68,7 @@ function ContributionTimelineTab({ groups }: { groups: CompletedCycleGroup[] }) 
             <AccordionContent className="pt-1 pb-4 pl-4 pt-2">
               <div className="flex flex-wrap gap-2">
                 {g.entries.map((e) => (
-                  <MemberAvatar key={`${g.cycleNumber}-${e.user.id}`} user={e.user} status={contributionRingStatus(e)} size="sm" />
+                  <MemberAvatar key={`${g.cycleNumber}-${e.dayNumber}-${e.user.id}`} user={e.user} status={contributionRingStatus(e)} size="sm" />
                 ))}
               </div>
             </AccordionContent>

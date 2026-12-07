@@ -2,16 +2,19 @@
 
 import { cn } from "@/lib/utils";
 import { MemberAvatar } from "./MemberAvatar";
-import { contributionRingStatus } from "./activePoolDerivations";
+import { contributionRingStatus, type MemberContributionProgress } from "./activePoolDerivations";
 import type { ActivePoolContributionEntry } from "@/lib/api";
 
 interface ContributionStatusCardProps {
   entries: ActivePoolContributionEntry[];
   contributedCount: number;
   totalMembers: number;
+  /** Paid and total contributions per member id, shown under each avatar. */
+  progress: Map<string, MemberContributionProgress>;
 }
 
-export function ContributionStatusCard({ entries, contributedCount, totalMembers }: ContributionStatusCardProps) {
+/** Current-cycle contribution avatars with each member's paid/total count. */
+export function ContributionStatusCard({ entries, contributedCount, totalMembers, progress }: ContributionStatusCardProps) {
   return (
     <div className="bg-sb-surface border border-sb-line rounded-[24px] p-5 shadow-[0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-black/20">
       <div className="flex items-center justify-between mb-3">
@@ -24,9 +27,18 @@ export function ContributionStatusCard({ entries, contributedCount, totalMembers
         <p className="text-xs text-sb-ink-2">No contribution data for this cycle yet.</p>
       ) : (
         <div className="flex flex-wrap gap-3 mb-4">
-          {entries.map((e) => (
-            <MemberAvatar key={`${e.cycleNumber}-${e.user.id}`} user={e.user} status={contributionRingStatus(e)} size="md" />
-          ))}
+          {entries.map((e) => {
+            const member = progress.get(e.user.id);
+            return (
+              <MemberAvatar
+                key={e.user.id}
+                user={e.user}
+                status={contributionRingStatus(e)}
+                size="md"
+                caption={member ? `${member.paid}/${member.total}` : undefined}
+              />
+            );
+          })}
         </div>
       )}
       <div className="flex items-center gap-4 pt-3 border-t border-sb-line">

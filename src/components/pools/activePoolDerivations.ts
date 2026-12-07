@@ -18,9 +18,38 @@ export function contributionRingStatus(
   return "pending";
 }
 
-/** Current-cycle member statuses for the avatar strip. Never reads details.members. */
+export interface MemberContributionProgress {
+  paid: number;
+  total: number;
+}
+
+/** Paid and total contribution counts per member across the whole pool schedule (daily, weekly or monthly). */
+export function memberContributionProgress(details: ActivePoolDetails): Map<string, MemberContributionProgress> {
+  const progress = new Map<string, MemberContributionProgress>();
+  for (const entry of details.contributionTimeline) {
+    const current = progress.get(entry.user.id) ?? { paid: 0, total: 0 };
+    current.total += 1;
+    if (entry.completed) current.paid += 1;
+    progress.set(entry.user.id, current);
+  }
+  return progress;
+}
+
+/**
+ * One entry per member for the current cycle, for the avatar strip. A member
+ * can owe several rows per cycle, so this shows their next unpaid row, or
+ * their last row when everything is paid.
+ */
 export function currentCycleMemberStatuses(details: ActivePoolDetails): ActivePoolContributionEntry[] {
-  return details.contributionTimeline.filter((e) => e.cycleNumber === details.currentCycle);
+  const byUser = new Map<string, ActivePoolContributionEntry[]>();
+  for (const entry of details.contributionTimeline) {
+    if (entry.cycleNumber !== details.currentCycle) continue;
+    byUser.set(entry.user.id, [...(byUser.get(entry.user.id) ?? []), entry]);
+  }
+  return [...byUser.values()].map((rows) => {
+    const sorted = [...rows].sort((a, b) => a.dayNumber - b.dayNumber);
+    return sorted.find((row) => !row.completed) ?? sorted[sorted.length - 1];
+  });
 }
 
 export interface CompletedCycleGroup {
