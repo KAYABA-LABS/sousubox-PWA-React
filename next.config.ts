@@ -4,8 +4,9 @@ const nextConfig: NextConfig = {
   /* config options here */
   reactCompiler: true,
   async rewrites() {
-    const backendApi = process.env.NEXT_PUBLIC_API_URL || "http://192.168.100.24:8000/api/v1";
-
+    const configuredApi = new URL(process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1");
+    const basePath = configuredApi.pathname.replace(/\/+$/, "");
+    const backendApi = `${configuredApi.origin}${basePath.endsWith("/api/v1") ? basePath : `${basePath}/api/v1`}`;
     return [
       {
         source: "/api/backend/:path*",

@@ -1,11 +1,10 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { useAuth } from "@clerk/nextjs";
+import { useAuth } from "@/lib/session";
 import { useSavingsService } from "@/services/savingsService";
-import { isDevMode } from "@/lib/dev";
 import {
   ArrowLeft,
   Loader2,
@@ -19,11 +18,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 
-const PLANS: Record<string, { name: string; shortName: string; color: string; gradientFrom: string; gradientTo: string; icon: React.ElementType; minAmount: number; rate: number }> = {
-  flex: { name: "Flex Save", shortName: "Flex", color: "#009961", gradientFrom: "#00B377", gradientTo: "#00874E", icon: Leaf, minAmount: 50, rate: 9.8 },
-  fixed: { name: "Fixed Savings", shortName: "Fixed", color: "#4A80F0", gradientFrom: "#5B8FF9", gradientTo: "#2C5FD4", icon: Lock, minAmount: 100, rate: 14.5 },
-  goal: { name: "Goal Booster", shortName: "Goal", color: "#F59E0B", gradientFrom: "#FBBF24", gradientTo: "#D97706", icon: Target, minAmount: 50, rate: 11.0 },
-  auto: { name: "Auto Save Plan", shortName: "Auto", color: "#7C3AED", gradientFrom: "#8B5CF6", gradientTo: "#6D28D9", icon: RefreshCw, minAmount: 20, rate: 10.5 },
+const PLANS: Record<string, { name: string; shortName: string; color: string; gradientFrom: string; gradientTo: string; icon: React.ElementType; instrumentType: "FLEXIBLE_SAVINGS" | "TIMELOCK_VAULT" | "TARGET_FUND" | "AUTOSAVE"; minAmount: number; rate: null }> = {
+  flex: { name: "Flex Save", shortName: "Flex", color: "#009961", gradientFrom: "#00B377", gradientTo: "#00874E", icon: Leaf, instrumentType: "FLEXIBLE_SAVINGS", minAmount: 1, rate: null },
+  fixed: { name: "Fixed Savings", shortName: "Fixed", color: "#4A80F0", gradientFrom: "#5B8FF9", gradientTo: "#2C5FD4", icon: Lock, instrumentType: "TIMELOCK_VAULT", minAmount: 1, rate: null },
+  goal: { name: "Goal Booster", shortName: "Goal", color: "#F59E0B", gradientFrom: "#FBBF24", gradientTo: "#D97706", icon: Target, instrumentType: "TARGET_FUND", minAmount: 1, rate: null },
+  auto: { name: "Auto Save Plan", shortName: "Auto", color: "#7C3AED", gradientFrom: "#8B5CF6", gradientTo: "#6D28D9", icon: RefreshCw, instrumentType: "AUTOSAVE", minAmount: 1, rate: null },
 };
 
 const FREQUENCIES = ["DAILY", "WEEKLY", "BI_WEEKLY", "MONTHLY"];
@@ -49,23 +48,15 @@ export default function PlanSetupPage() {
   const numericAmount = parseFloat(amount) || 0;
   const numericTarget = parseFloat(targetAmount) || 0;
 
-  const projectedReturn = useMemo(() => {
-    if (!numericAmount) return null;
-    const months = 12;
-    const earned = numericAmount * (plan.rate / 100) * (months / 12);
-    return { earned: earned.toFixed(2), total: (numericAmount + earned).toFixed(2) };
-  }, [numericAmount, plan.rate]);
 
-  const canSubmit = name.trim() && numericAmount >= plan.minAmount && (userId || isDevMode());
+  const canSubmit = name.trim() && numericAmount >= plan.minAmount && userId;
 
   const handleSubmit = async () => {
-    if (!canSubmit || (!userId && !isDevMode())) return;
+    if (!canSubmit || !userId) return;
     setIsSubmitting(true);
     setError("");
 
     try {
-      const instrumentId = `pending_${Date.now()}`;
-
       const baseData = {
         name: name.trim(),
         targetAmount: numericTarget || numericAmount * 10,
@@ -74,51 +65,22 @@ export default function PlanSetupPage() {
         startDate: new Date().toISOString().split("T")[0],
       };
 
-      switch (planId) {
-        case "flex":
-          await savingsService.activateFlexibleSavings(userId || "", instrumentId, {
-            ...baseData,
-            configuration: {
-              maxWithdrawalsPerMonth: 3,
-              emergencyWithdrawalLimit: numericAmount * 0.5,
-              emergencyWithdrawalFee: 0.05,
-              minimumBalance: 0,
-            },
-          });
-          break;
-        case "fixed":
-          await savingsService.activateTimeLock(userId || "", instrumentId, {
-            ...baseData,
-            configuration: {
-              lockPeriodDays: 365,
-              earlyWithdrawalPenalty: 0.1,
-              allowPartialLocks: false,
-            },
-          });
-          break;
-        case "goal":
-          await savingsService.activateTargetFund(userId || "", instrumentId, {
-            ...baseData,
-            targetDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
-            configuration: {
-              allowPartialWithdrawal: false,
-            },
-          });
-          break;
-        case "auto":
-          await savingsService.activateAutoSave(userId || "", instrumentId, {
-            ...baseData,
-            configuration: {
-              deductionSource: "SAVINGS_ACCOUNT",
-              minimumBalance: 0,
-              contributionDay: new Date().getDate(),
-            },
-          });
-          break;
-      }
+      const activationData = {
+        ...baseData,
+        ...(planId === "goal" ? { targetDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split("T")[0] } : {}),
+        configuration: planId === "flex"
+          ? { maxWithdrawalsPerMonth: 3, emergencyWithdrawalLimit: numericAmount * 0.5, emergencyWithdrawalFee: 0.05, minimumBalance: 0 }
+          : planId === "fixed"
+            ? { lockPeriodDays: 365, earlyWithdrawalPenalty: 0.1, allowPartialLocks: false }
+            : planId === "goal"
+              ? { allowPartialWithdrawal: false }
+              : { deductionSource: "SAVINGS_ACCOUNT", minimumBalance: 0, contributionDay: new Date().getDate() },
+      };
+
+      await savingsService.activatePlan(userId || "", plan.instrumentType, activationData);
 
       setIsSuccess(true);
-      toast.success("Plan created successfully");
+      toast.success("Plan activated successfully");
       setTimeout(() => router.push("/invest"), 2000);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Failed to create plan. Please try again.";
@@ -130,7 +92,7 @@ export default function PlanSetupPage() {
 
   if (isSuccess) {
     return (
-      <main id="main-content" role="main" className="min-h-screen bg-[#FBF6EF] dark:bg-[#0C0F14] flex flex-col items-center justify-center px-5">
+      <main id="main-content" role="main" className="min-h-screen bg-sb-canvas flex flex-col items-center justify-center px-5">
         <motion.div
           initial={{ scale: 0 }}
           animate={{ scale: 1 }}
@@ -140,9 +102,9 @@ export default function PlanSetupPage() {
         >
           <CheckCircle2 className="w-10 h-10" style={{ color: plan.color }} />
         </motion.div>
-        <h1 className="text-2xl font-bold text-[#0C0F14] dark:text-white mb-2">Plan Created!</h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400 text-center">
-          Your {plan.name} plan is now active.
+        <h1 className="text-2xl font-bold text-sb-ink mb-2">Plan Activated</h1>
+        <p className="text-sm text-sb-ink-2 text-center">
+          Your {plan.name} instrument is active. Automatic contributions aren’t switched on yet, so add money yourself when you’re ready.
         </p>
       </main>
     );
@@ -151,7 +113,7 @@ export default function PlanSetupPage() {
   const PlanIcon = plan.icon;
 
   return (
-    <main id="main-content" role="main" className="min-h-screen bg-[#FBF6EF] dark:bg-[#0C0F14] flex flex-col pb-24">
+    <main id="main-content" role="main" className="min-h-screen bg-sb-canvas flex flex-col pb-24">
       {/* Header */}
       <motion.header
         role="banner"
@@ -162,14 +124,14 @@ export default function PlanSetupPage() {
         <div className="flex items-center gap-3">
           <Button
             onClick={() => router.back()}
-            className="w-10 h-10 rounded-full border border-gray-200 dark:border-white/10 flex items-center justify-center"
+            className="w-10 h-10 rounded-full border border-sb-line flex items-center justify-center"
             aria-label="Go back"
           >
-            <ArrowLeft className="w-5 h-5 text-gray-500 dark:text-gray-400" />
+            <ArrowLeft className="w-5 h-5 text-sb-ink-2" />
           </Button>
           <div>
-            <h1 className="text-lg font-bold text-[#0C0F14] dark:text-white">Set Up {plan.name}</h1>
-            <p className="text-xs text-gray-500 dark:text-gray-400">Configure your savings plan</p>
+            <h1 className="text-lg font-bold text-sb-ink">Set Up {plan.name}</h1>
+            <p className="text-xs text-sb-ink-2">Configure your savings plan</p>
           </div>
         </div>
       </motion.header>
@@ -200,12 +162,6 @@ export default function PlanSetupPage() {
                 GH₵ {numericAmount > 0 ? numericAmount.toLocaleString() : "—"}
               </p>
             </div>
-            <div className="text-right">
-              <p className="text-[10px] text-gray-900/60">Projected (12mo)</p>
-              <p className="text-sm font-semibold text-gray-900">
-                {projectedReturn ? `GH₵ ${projectedReturn.total}` : "—"}
-              </p>
-            </div>
           </div>
         </div>
       </div>
@@ -214,19 +170,19 @@ export default function PlanSetupPage() {
       <div className="flex-1 px-5 space-y-5">
         {/* Plan Name */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Plan Name</label>
+          <label className="block text-sm font-medium text-sb-ink-2 mb-2">Plan Name</label>
           <Input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Emergency Fund"
-            className="w-full h-12 px-4 bg-white dark:bg-[#151A1F] border border-gray-200 dark:border-white/10 rounded-xl text-[#0C0F14] dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:border-emerald-200 dark:focus:border-emerald-500/40 transition-colors"
+            className="w-full h-12 px-4 bg-sb-surface border border-sb-line rounded-xl text-sb-ink placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:border-sb-tint-2 dark:focus:border-sb-brand-500/40 transition-colors"
           />
         </div>
 
         {/* Amount */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          <label className="block text-sm font-medium text-sb-ink-2 mb-2">
             Contribution Amount (GH₵)
           </label>
           <Input
@@ -235,7 +191,7 @@ export default function PlanSetupPage() {
             onChange={(e) => setAmount(e.target.value)}
             placeholder={`Min. GH₵ ${plan.minAmount}`}
             min={plan.minAmount}
-            className="w-full h-12 px-4 bg-white dark:bg-[#151A1F] border border-gray-200 dark:border-white/10 rounded-xl text-[#0C0F14] dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:border-emerald-200 dark:focus:border-emerald-500/40 transition-colors"
+            className="w-full h-12 px-4 bg-sb-surface border border-sb-line rounded-xl text-sb-ink placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:border-sb-tint-2 dark:focus:border-sb-brand-500/40 transition-colors"
           />
           <div className="flex gap-2 mt-2">
             {QUICK_AMOUNTS.filter((a) => a >= plan.minAmount).map((a) => (
@@ -245,7 +201,7 @@ export default function PlanSetupPage() {
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                   numericAmount === a
                     ? "text-gray-900"
-                    : "bg-gray-100 dark:bg-white/5 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                    : "bg-sb-surface-2 text-sb-ink-2 hover:text-gray-900 dark:hover:text-white"
                 }`}
                 style={numericAmount === a ? { backgroundColor: plan.color } : {}}
               >
@@ -257,7 +213,7 @@ export default function PlanSetupPage() {
 
         {/* Frequency */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Frequency</label>
+          <label className="block text-sm font-medium text-sb-ink-2 mb-2">Frequency</label>
           <div className="grid grid-cols-4 gap-2">
             {FREQUENCIES.map((f) => (
               <Button
@@ -266,7 +222,7 @@ export default function PlanSetupPage() {
                 className={`py-2.5 rounded-xl text-xs font-medium transition-colors ${
                   frequency === f
                     ? "text-gray-900"
-                    : "bg-gray-100 dark:bg-white/5 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                    : "bg-sb-surface-2 text-sb-ink-2 hover:text-gray-900 dark:hover:text-white"
                 }`}
                 style={frequency === f ? { backgroundColor: plan.color } : {}}
               >
@@ -279,7 +235,7 @@ export default function PlanSetupPage() {
         {/* Target Amount (for goal plan) */}
         {planId === "goal" && (
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <label className="block text-sm font-medium text-sb-ink-2 mb-2">
               Target Amount (GH₵)
             </label>
             <Input
@@ -287,7 +243,7 @@ export default function PlanSetupPage() {
               value={targetAmount}
               onChange={(e) => setTargetAmount(e.target.value)}
               placeholder="e.g. 10000"
-              className="w-full h-12 px-4 bg-white dark:bg-[#151A1F] border border-gray-200 dark:border-white/10 rounded-xl text-[#0C0F14] dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:border-emerald-200 dark:focus:border-emerald-500/40 transition-colors"
+              className="w-full h-12 px-4 bg-sb-surface border border-sb-line rounded-xl text-sb-ink placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:border-sb-tint-2 dark:focus:border-sb-brand-500/40 transition-colors"
             />
           </div>
         )}
@@ -299,7 +255,7 @@ export default function PlanSetupPage() {
       </div>
 
       {/* Sticky CTA */}
-      <div className="fixed bottom-0 left-0 right-0 px-5 pb-6 pt-3 bg-[#FBF6EF] dark:bg-[#0C0F14] border-t border-gray-200 dark:border-white/10">
+      <div className="fixed bottom-0 left-0 right-0 lg:left-[272px] px-5 pb-6 pt-3 bg-sb-canvas border-t border-sb-line">
         <Button
           onClick={handleSubmit}
           disabled={!canSubmit || isSubmitting}
@@ -309,7 +265,7 @@ export default function PlanSetupPage() {
           {isSubmitting ? (
             <Loader2 className="w-5 h-5 animate-spin" />
           ) : (
-            "Create Plan"
+            "Activate Plan"
           )}
         </Button>
       </div>

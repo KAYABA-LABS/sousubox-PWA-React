@@ -1,7 +1,6 @@
-const API_BASE =
-  typeof window === "undefined"
-    ? process.env.NEXT_PUBLIC_API_URL || "http://192.168.0.166:8000/api/v1"
-    : "/api/backend";
+const configuredApiBase = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1").replace(/\/+$/, "");
+const serverApiBase = configuredApiBase.endsWith("/api/v1") ? configuredApiBase : `${configuredApiBase}/api/v1`;
+const API_BASE = typeof window === "undefined" ? serverApiBase : "/api/backend";
 
 let authTokenGetter: (() => Promise<string | null>) | null = null;
 let apiUserIdGetter: (() => string | null) | null = null;
@@ -9,9 +8,15 @@ let apiUserIdGetter: (() => string | null) | null = null;
 export function setAuthTokenGetter(getter: () => Promise<string | null>) {
   authTokenGetter = getter;
 }
-
+export function getApiAuthToken() {
+  return authTokenGetter?.() ?? Promise.resolve(null);
+}
 export function setApiUserIdGetter(getter: () => string | null) {
   apiUserIdGetter = getter;
+}
+/** Clears the user id getter. */
+export function resetApiUserIdGetter() {
+  apiUserIdGetter = null;
 }
 
 function resolveUserId(userId: string) {
@@ -185,6 +190,31 @@ export interface GetUserReferralResponse {
   error?: string;
 }
 
+export type ReferralMilestone = "SIGNUP" | "KYC_COMPLETED";
+
+export interface ReferralHistoryItem {
+  username: string;
+  photoUrl: string | null;
+  joinedAt: string;
+  kycVerified: boolean;
+  events: Array<{ eventType: ReferralMilestone; points: number; createdAt: string }>;
+  pointsEarned: number;
+}
+
+export interface ReferralHistory {
+  referrals: ReferralHistoryItem[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface GetReferralHistoryResponse {
+  success: boolean;
+  message?: string;
+  data?: ReferralHistory;
+  error?: string;
+}
+
 export interface UserCheckingAccount {
   availableBalance: number;
   lockedBalance: number;
@@ -274,8 +304,11 @@ export interface ActivePoolPayoutEntry {
   projected: boolean;
 }
 
+/** One contribution due from one member on one day of the pool schedule. */
 export interface ActivePoolContributionEntry {
   cycleNumber: number;
+  dayNumber: number;
+  dueDate: string | null;
   user: PoolMemberRef;
   amount: number;
   cycleStatus: string;
@@ -414,6 +447,10 @@ export interface KycStatus {
   status: "NOT_SUBMITTED" | "PENDING" | "UNDER_REVIEW" | "VERIFIED" | "REJECTED" | "EXPIRED";
   level?: string;
   sessionId?: string | null;
+  submittedAt: string;
+  verifiedAt?: string;
+  expiresAt?: string;
+  rejectionReason?: string;
 }
 
 export interface KycSession {
@@ -461,6 +498,260 @@ export interface MomoChargeStatusResult {
   status: MomoChargeStatus;
   display_text?: string;
   credited: boolean;
+}
+
+export type GroupPoolStatus = "FORMING" | "ACTIVE" | "COMPLETED" | "CANCELLED" | "DISPUTED" | "ARCHIVED" | "PAUSED";
+export type GroupPoolJoinRequestStatus = "PENDING" | "APPROVED" | "AWAITING_FUNDS" | "JOINED" | "REJECTED" | "CANCELLED" | "EXPIRED";
+export type GroupPoolPayoutOrderType = "RANDOM" | "SENIORITY" | "MANUAL";
+export type GroupPoolSwapStatus = "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED" | "CANCELLED";
+export type GroupPoolDebtCreditor = "BOND" | "MODERATOR";
+export type ModeratorDocumentKind = "BUSINESS_REGISTRATION" | "PROOF_OF_ADDRESS" | "REFERENCE_LETTER";
+export type ModeratorApplicationState = "NONE" | "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED" | "REVOKED";
+export type ModeratorEligibilityFailure =
+  | "USER_NOT_FOUND"
+  | "KYC_REQUIRED"
+  | "OUTSTANDING_DEBT"
+  | "OUTSTANDING_GROUP_DEBT"
+  | "REPUTATION_TOO_LOW"
+  | "ACCOUNT_TOO_NEW"
+  | "NOT_ENOUGH_COMPLETED_POOLS"
+  | "CONTRIBUTION_SCORE_TOO_LOW"
+  | "RELIABILITY_SCORE_TOO_LOW"
+  | "TRUST_SCORE_TOO_LOW"
+  | "COMPLETION_SCORE_TOO_LOW"
+  | "NOT_ENOUGH_ACTIVE_DAYS";
+
+export interface ModeratorEligibilitySnapshot {
+  kycStatus: string;
+  amountOwedBalance: number;
+  groupDebtOutstanding: number;
+  reputationScore: number;
+  accountAgeDays: number;
+  completedPools: number;
+  stats: Record<string, number>;
+  required: Record<string, number>;
+}
+
+export interface ModeratorApplicationStatus {
+  status: ModeratorApplicationState;
+  appliedAt: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  documents: Array<{
+    kind: ModeratorDocumentKind;
+    originalName: string | null;
+    mimeType: string;
+    bytes: number;
+    uploadedAt: string;
+  }>;
+  requiredDocuments: Array<{ kind: ModeratorDocumentKind; field: string; label: string }>;
+  maxConcurrentModeratedPools: number | null;
+  applicationsOpen: boolean;
+  canApply: boolean;
+  eligibility: {
+    eligible: boolean;
+    failures: Array<{ code: ModeratorEligibilityFailure; message: string }>;
+    snapshot: ModeratorEligibilitySnapshot | null;
+  } | null;
+}
+
+export interface ModeratedGroupPoolOverview {
+  id: string;
+  name: string | null;
+  status: GroupPoolStatus;
+  currentCycle: number;
+  totalCycles: number;
+  contributionAmount: number;
+  payoutAmount: number;
+  currentMemberCount: number;
+  maxMembers: number;
+  nextPayoutDate: string | null;
+  formingDeadline: string | null;
+  createdAt: string;
+  inviteCode: string | null;
+  pendingRequestCount: number;
+  bond: { status: "LOCKED" | "DEPLETED" | "RELEASED"; remaining: number } | null;
+}
+
+export interface ModeratorEarningsOverview {
+  totalFeeShare: number;
+  totalBondLocked: number;
+  totalOwedToMe: number;
+  pools: Array<{
+    poolId: string;
+    name: string | null;
+    status: GroupPoolStatus;
+    feeShare: number;
+    bond: { status: "LOCKED" | "DEPLETED" | "RELEASED"; remaining: number; drawnTotal: number; repaidTotal: number } | null;
+    owedToMe: number;
+  }>;
+}
+
+export interface GroupPoolEnvelope<T> {
+  success: boolean;
+  data?: T;
+  error?: string;
+  message?: string;
+}
+
+export interface GroupPoolPreview {
+  id: string;
+  name: string | null;
+  description: string | null;
+  rulesText: string | null;
+  status: GroupPoolStatus;
+  moderator: {
+    id: string;
+    username: string;
+    firstName: string;
+    lastName: string;
+    photoUrl: string | null;
+    stats: { reputationScore: number | null; reputationTier: string | null; poolsModerated: number } | null;
+  } | null;
+  contributionAmount: number;
+  payoutIntervalDays: number;
+  payoutFrequencyLabel: string;
+  grossPayoutAmount: number;
+  payoutAmount: number;
+  managementFeePercent: number;
+  totalCycles: number;
+  maxMembers: number;
+  currentMemberCount: number;
+  spotsRemaining: number;
+  joinAmount: number;
+  securityReserve: number;
+  joiningFee: number;
+  payoutOrderType: GroupPoolPayoutOrderType;
+  manualOrder: Array<{
+    position: number;
+    user: { username: string; firstName: string; lastName: string; photoUrl: string | null };
+  }>;
+  latePenaltyRate: number;
+  contributionLifelines: number;
+  bond: { amount: number; totalPoolValue: number; coveragePercent: number; coverageMemberDays: number };
+  debtVisibilityNotice: string;
+  myRequest: { id: string; status: GroupPoolJoinRequestStatus; createdAt: string; expiresAt: string | null } | null;
+}
+
+export interface GroupPoolJoinRequestInput {
+  code: string;
+  debtVisibilityConsent: true;
+  autoChargeConsent: boolean;
+  acceptPayoutOrder?: boolean;
+  note?: string;
+}
+
+export interface GroupPoolJoinRequest {
+  id: string;
+  poolId: string;
+  userId: string;
+  status: GroupPoolJoinRequestStatus;
+  inviteCode: string | null;
+  consentAt: string;
+  orderAcceptedAt: string | null;
+  autoChargeConsent: boolean | null;
+  note: string | null;
+  expiresAt: string | null;
+  decidedBy: string | null;
+  decidedByAdmin: boolean;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  pool?: {
+    id: string;
+    name: string | null;
+    contributionAmount: number;
+    payoutIntervalDays: number;
+    joinAmount: number;
+  };
+}
+
+export interface GroupPoolDebt {
+  id: string;
+  poolId: string;
+  debtorUserId: string;
+  creditor: GroupPoolDebtCreditor;
+  principal: number;
+  repaid: number;
+  outstanding: number;
+  daysMissed: number;
+  writtenOff: number | null;
+  createdAt: string;
+  updatedAt: string;
+  pool: { id: string; name: string | null; status: GroupPoolStatus };
+}
+
+export interface MyGroupPoolDebts {
+  totalOutstanding: number;
+  debts: GroupPoolDebt[];
+}
+
+export interface RepayGroupPoolDebtResult {
+  repaid: number;
+  remainingOutstanding: number;
+}
+
+export interface RelockGroupPoolReserveResult {
+  securityReserve: number;
+  contributionLifeline: number;
+  lifelinesRestored: number;
+}
+
+export interface GroupPoolTransparency {
+  poolId: string;
+  name: string | null;
+  status: GroupPoolStatus;
+  pausedAt: string | null;
+  pauseReason: string | null;
+  bond: {
+    total: number;
+    remaining: number;
+    coveragePercent: number;
+    totalPoolValue: number;
+    status: "LOCKED" | "DEPLETED" | "RELEASED";
+  } | null;
+  uncovered: { days: number; amount: number };
+  debts: Array<{
+    name: string;
+    photoUrl: string | null;
+    isMe: boolean;
+    amountOwed: number;
+    daysMissed: number;
+    amountRepaid: number;
+  }>;
+  payoutTimeline: Array<{
+    cycleNumber: number;
+    recipient: string;
+    photoUrl: string | null;
+    isMe: boolean;
+    expectedPayoutDate: string | null;
+    status: "PENDING" | "COMPLETED" | "FAILED" | "HOLD";
+  }>;
+}
+
+export interface GroupPoolSwap {
+  id: string;
+  poolId: string;
+  proposedBy: string;
+  cycleA: number;
+  cycleB: number;
+  userA: string;
+  userB: string;
+  acceptedAAt: string | null;
+  acceptedBAt: string | null;
+  status: GroupPoolSwapStatus;
+  expiresAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+async function groupPoolFetch<T>(path: string, options?: RequestInit): Promise<GroupPoolEnvelope<T>> {
+  const result = await apiFetch<GroupPoolEnvelope<T>>(path, options);
+  if (!result.success) {
+    throw new ApiError(result.message || result.error || "Group pool request failed", result.error);
+  }
+  return result;
 }
 
 // ── API Methods ───────────────────────────────────────────────────────────────
@@ -512,12 +803,19 @@ export const api = {
 
   getUserReferral: (userId: string) =>
     apiFetch<GetUserReferralResponse>(`/userReferral/${resolveUserId(userId)}`),
+  getReferralHistory: (userId: string, page = 1, limit = 20) => {
+    const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+    return apiFetch<GetReferralHistoryResponse>(
+      `/users/${encodeURIComponent(resolveUserId(userId))}/referrals?${query.toString()}`,
+    );
+  },
+
 
   getUserCheckingAccount: (userId: string) =>
     apiFetch<CheckingAccountResponse>(`/getUserCheckingAccount/${resolveUserId(userId)}`),
 
-  updateProfile: (userId: string, data: Record<string, string>) =>
-    apiFetch<BackendEnvelope<UserProfile>>("/updateProfile", {
+  updateProfile: (userId: string, data: Partial<Pick<UserProfile, "username" | "firstName" | "lastName" | "email" | "dateOfBirth">>) =>
+    apiFetch<{ success: boolean; message?: string; user?: UserProfile; error?: string }>("/updateProfile", {
       method: "PATCH",
       body: JSON.stringify({ userId: resolveUserId(userId), ...data }),
     }),
@@ -567,6 +865,109 @@ export const api = {
 
   getAvailablePoolDetails: (userId: string, poolId: string) =>
     apiFetch<PoolDetailsEnvelope<AvailablePoolDetails>>(`/${poolId}/availablePoolDetails/${resolveUserId(userId)}`),
+
+  // Group pools — member routes (backend group-pool.routes.ts).
+  previewGroupPool: (userId: string, code: string) => {
+    const query = new URLSearchParams({ code });
+    return groupPoolFetch<GroupPoolPreview>(
+      `/groupPools/preview/${encodeURIComponent(resolveUserId(userId))}?${query.toString()}`,
+    );
+  },
+
+  requestToJoinGroupPool: (userId: string, input: GroupPoolJoinRequestInput) =>
+    groupPoolFetch<GroupPoolJoinRequest>(
+      `/groupPools/requests/${encodeURIComponent(resolveUserId(userId))}`,
+      { method: "POST", body: JSON.stringify(input) },
+    ),
+
+  getMyGroupPoolJoinRequests: (userId: string) =>
+    groupPoolFetch<GroupPoolJoinRequest[]>(
+      `/groupPools/myRequests/${encodeURIComponent(resolveUserId(userId))}`,
+    ),
+
+  cancelGroupPoolJoinRequest: (userId: string, requestId: string) =>
+    groupPoolFetch<never>(
+      `/groupPools/requests/${encodeURIComponent(requestId)}/cancel/${encodeURIComponent(resolveUserId(userId))}`,
+      { method: "POST" },
+    ),
+
+  completeGroupPoolJoin: (userId: string, requestId: string) =>
+    groupPoolFetch<{ status: "JOINED" }>(
+      `/groupPools/requests/${encodeURIComponent(requestId)}/completeJoin/${encodeURIComponent(resolveUserId(userId))}`,
+      { method: "POST" },
+    ),
+
+  acceptGroupPoolPayoutOrder: (userId: string, poolId: string) =>
+    groupPoolFetch<never>(
+      `/groupPools/${encodeURIComponent(poolId)}/order/accept/${encodeURIComponent(resolveUserId(userId))}`,
+      { method: "POST" },
+    ),
+
+  relockGroupPoolReserve: (userId: string, poolId: string, amount: number) =>
+    groupPoolFetch<RelockGroupPoolReserveResult>(
+      `/groupPools/${encodeURIComponent(poolId)}/reserve/relock/${encodeURIComponent(resolveUserId(userId))}`,
+      { method: "POST", body: JSON.stringify({ amount }) },
+    ),
+
+  getMyGroupPoolDebts: (userId: string) =>
+    groupPoolFetch<MyGroupPoolDebts>(
+      `/groupPools/myDebts/${encodeURIComponent(resolveUserId(userId))}`,
+    ),
+
+  repayMyGroupPoolDebt: (userId: string, poolId?: string) =>
+    groupPoolFetch<RepayGroupPoolDebtResult>(
+      `/groupPools/debts/repay/${encodeURIComponent(resolveUserId(userId))}`,
+      { method: "POST", body: JSON.stringify(poolId ? { poolId } : {}) },
+    ),
+
+  getGroupPoolTransparency: (userId: string, poolId: string) =>
+    groupPoolFetch<GroupPoolTransparency>(
+      `/groupPools/${encodeURIComponent(poolId)}/transparency/${encodeURIComponent(resolveUserId(userId))}`,
+    ),
+
+  getGroupPoolSwaps: (userId: string, poolId: string) =>
+    groupPoolFetch<GroupPoolSwap[]>(
+      `/groupPools/${encodeURIComponent(poolId)}/swaps/${encodeURIComponent(resolveUserId(userId))}`,
+    ),
+
+  proposeGroupPoolSwap: (userId: string, poolId: string, cycleA: number, cycleB: number) =>
+    groupPoolFetch<GroupPoolSwap>(
+      `/groupPools/${encodeURIComponent(poolId)}/swaps/propose/${encodeURIComponent(resolveUserId(userId))}`,
+      { method: "POST", body: JSON.stringify({ cycleA, cycleB }) },
+    ),
+
+  acceptGroupPoolSwap: (userId: string, swapId: string) =>
+    groupPoolFetch<{ status: "PENDING" | "ACCEPTED" }>(
+      `/groupPools/swaps/${encodeURIComponent(swapId)}/accept/${encodeURIComponent(resolveUserId(userId))}`,
+      { method: "POST" },
+    ),
+
+  declineGroupPoolSwap: (userId: string, swapId: string) =>
+    groupPoolFetch<{ status: "REJECTED" }>(
+      `/groupPools/swaps/${encodeURIComponent(swapId)}/decline/${encodeURIComponent(resolveUserId(userId))}`,
+      { method: "POST" },
+    ),
+
+  cancelGroupPoolSwap: (userId: string, swapId: string) =>
+    groupPoolFetch<never>(
+      `/groupPools/swaps/${encodeURIComponent(swapId)}/cancel/${encodeURIComponent(resolveUserId(userId))}`,
+      { method: "POST" },
+    ),
+  // Moderator reads. Keep UI wiring gated until backend identity enforcement is confirmed.
+  getModeratorApplicationStatus: (userId: string) =>
+    groupPoolFetch<ModeratorApplicationStatus>(
+      `/moderator/status/${encodeURIComponent(resolveUserId(userId))}`,
+    ),
+
+  getModeratedGroupPools: (userId: string) =>
+    groupPoolFetch<ModeratedGroupPoolOverview[]>(
+      `/groupPools/moderated/${encodeURIComponent(resolveUserId(userId))}`,
+    ),
+
+  getModeratorEarnings: (userId: string) =>
+    groupPoolFetch<ModeratorEarningsOverview>(
+      `/groupPools/earnings/${encodeURIComponent(resolveUserId(userId))}`,
+    ),
 
   // Savings - Personal Instruments
   getSavingsInstruments: (userId: string) =>
@@ -635,27 +1036,9 @@ export const api = {
       `/mobileMoneyPayment/${encodeURIComponent(reference)}/status?userId=${encodeURIComponent(resolveUserId(userId))}`
     ),
 
-  // Withdrawals
-  requestWithdrawal: (userId: string, data: {
-    amount: number;
-    fundingSource: FundingSourceIdentifier;
-    metadata?: Record<string, unknown>;
-  }) =>
-    apiFetch<BackendEnvelope<Record<string, unknown>>>("/requestWithdrawal", {
-      method: "POST",
-      body: JSON.stringify({ userId: resolveUserId(userId), ...data }),
-    }),
-
   // Pool Contributions
   contributeToPool: (userId: string, poolId: string, amount: number) =>
     apiFetch<BackendEnvelope<Record<string, unknown>>>(`/${resolveUserId(userId)}/${poolId}/contribute`, {
-      method: "POST",
-      body: JSON.stringify({ amount }),
-    }),
-
-  // Savings Contributions
-  contributeToSavings: (userId: string, instrumentId: string, amount: number) =>
-    apiFetch<BackendEnvelope<Record<string, unknown>>>(`/contribute/${resolveUserId(userId)}/${instrumentId}`, {
       method: "POST",
       body: JSON.stringify({ amount }),
     }),

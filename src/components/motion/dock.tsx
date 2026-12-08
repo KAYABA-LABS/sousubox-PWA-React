@@ -1,11 +1,11 @@
 "use client";
 
 import React, { createContext, useContext, useRef } from "react";
-import { motion, useMotionValue, useSpring, useTransform, motionValue } from "framer-motion";
+import { motion, useMotionValue, useSpring, useTransform, motionValue, type MotionValue } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 const DockContext = createContext<{
-  mouseX: any;
+  mouseX: MotionValue<number>;
   size: number;
 }>({
   mouseX: motionValue(Infinity),
@@ -96,7 +96,7 @@ export function DockItem({
 
   return (
     <Component
-      ref={ref as any}
+      ref={ref}
       onClick={onClick}
       aria-label={ariaLabel}
       style={{
@@ -115,7 +115,7 @@ export function DockItem({
       {active && (
         <motion.div
           layoutId="active-pill"
-          className="absolute -bottom-1.5 w-1.5 h-1.5 bg-emerald-400 rounded-full"
+          className="absolute -bottom-1.5 w-1.5 h-1.5 bg-sb-brand-400 rounded-full"
           transition={{
             type: "spring",
             stiffness: 300,

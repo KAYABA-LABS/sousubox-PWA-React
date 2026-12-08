@@ -12,23 +12,9 @@ const isPublicRoute = createRouteMatcher([
   "/terms",
   "/splash",
   "/onboarding",
-  "/dev/bypass",
 ]);
 
-export default clerkMiddleware(async (auth, request) => {
-  // Skip auth if dev bypass enabled
-  if (process.env.NEXT_PUBLIC_DEV_BYPASS === "true") {
-    if (
-      request.nextUrl.pathname === "/signin" ||
-      request.nextUrl.pathname === "/signup"
-    ) {
-      const url = request.nextUrl.clone();
-      url.pathname = "/dashboard";
-      return NextResponse.redirect(url);
-    }
-    return;
-  }
-
+const withClerkAuth = clerkMiddleware(async (auth, request) => {
   // Didit redirects back here cross-site after KYC. Clerk can't reliably
   // read the session server-side on that hop, so let the client-side
   // Clerk session handle auth for this landing (see /kyc page guard).
@@ -59,6 +45,8 @@ export default clerkMiddleware(async (auth, request) => {
     await auth.protect();
   }
 });
+
+export default withClerkAuth;
 
 export const config = {
   matcher: [

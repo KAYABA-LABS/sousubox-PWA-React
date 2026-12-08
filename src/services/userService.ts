@@ -3,17 +3,20 @@
 import { useMemo } from "react";
 import { api, type UserProfile, type FundingSource, type FundingSourceIdentifier } from "@/lib/api";
 
+export type UpdateUserProfileInput = Partial<Pick<UserProfile, "username" | "firstName" | "lastName" | "email" | "dateOfBirth">>;
+
+
+
 export function useUserService() {
   return useMemo(() => ({
     getUserProfile: async (userId: string): Promise<UserProfile> => {
       const result = await api.getUserProfile(userId);
-      if (!result.success) throw new Error(result.error || "Failed to fetch profile");
+      if (!result.success || !result.data) throw new Error(result.message || result.error || "Failed to fetch profile");
       return result.data;
     },
-    updateUserProfile: async (userId: string, data: Record<string, string>): Promise<UserProfile> => {
+    updateUserProfile: async (userId: string, data: UpdateUserProfileInput): Promise<void> => {
       const result = await api.updateProfile(userId, data);
-      if (!result.success) throw new Error(result.error || "Failed to update profile");
-      return result.data;
+      if (!result.success) throw new Error(result.message || result.error || "Failed to update profile");
     },
     updateUserProfilePhoto: async (userId: string, photo: Blob, filename: string): Promise<string> => {
       const result = await api.updateUserProfilePhoto(userId, photo, filename);

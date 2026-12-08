@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { ArrowRight, Users, TrendingUp, Shield, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -11,31 +11,35 @@ const SLIDES = [
     icon: Wallet,
     title: "Save & Grow",
     description: "Start saving with as little as GH₵20. Watch your money grow with competitive interest rates.",
-    color: "#0D4F3C",
+    color: "var(--sb-brand-800)",
+    tint: "var(--sb-tint)",
   },
   {
     icon: Users,
     title: "Susu Pools",
     description: "Join savings pools with friends and community. Contribute together, take turns receiving the payout.",
-    color: "#4A80F0",
+    color: "var(--sb-blue)",
+    tint: "var(--sb-blue-tint)",
   },
   {
     icon: TrendingUp,
     title: "Invest Smart",
     description: "Choose from Flex Save, Fixed Savings, Goal Booster, or Auto Save plans that fit your lifestyle.",
-    color: "#F59E0B",
+    color: "var(--sb-amber)",
+    tint: "var(--sb-amber-tint)",
   },
   {
     icon: Shield,
     title: "Secure & Verified",
     description: "Your identity is verified with bank-level security. Your money is safe with us.",
-    color: "#7C3AED",
+    color: "var(--sb-brand-600)",
+    tint: "var(--sb-tint)",
   },
 ];
-
 export default function OnboardingPage() {
   const router = useRouter();
   const [currentSlide, setCurrentSlide] = useState(0);
+  const shouldReduceMotion = useReducedMotion();
 
   const handleNext = () => {
     if (currentSlide < SLIDES.length - 1) {
@@ -55,14 +59,14 @@ export default function OnboardingPage() {
   const Icon = slide.icon;
 
   return (
-    <div className="min-h-screen bg-[#FBF6EF] dark:bg-[#0C0F14] flex flex-col">
+    <div className="min-h-screen bg-sb-canvas flex flex-col">
       {/* Skip button */}
       <div className="flex justify-end px-5 pt-6">
         <Button
           variant="ghost"
           size="sm"
           onClick={handleSkip}
-          className="text-gray-500 dark:text-gray-400 hover:text-[#0C0F14] dark:hover:text-white"
+          className="text-sb-ink-2 hover:text-sb-ink dark:hover:text-white"
         >
           Skip
         </Button>
@@ -70,28 +74,28 @@ export default function OnboardingPage() {
 
       {/* Content */}
       <div className="flex-1 flex flex-col items-center justify-center px-8">
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={currentSlide}
-            initial={{ opacity: 0, x: 50 }}
+            initial={currentSlide === 0 || shouldReduceMotion ? false : { opacity: 0, x: 50 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -50 }}
-            transition={{ duration: 0.3 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: -50 }}
+            transition={{ duration: shouldReduceMotion ? 0 : 0.3 }}
             className="text-center"
           >
             {/* Icon */}
             <div
-              className="w-24 h-24 rounded-3xl mx-auto mb-8 flex items-center justify-center"
-              style={{ backgroundColor: `${slide.color}20` }}
+              className="mx-auto mb-8 flex size-24 items-center justify-center rounded-3xl"
+              style={{ backgroundColor: slide.tint }}
             >
-              <Icon className="w-12 h-12" style={{ color: slide.color }} />
+              <Icon className="size-12" style={{ color: slide.color }} />
             </div>
 
             {/* Text */}
-            <h1 className="text-3xl font-extrabold text-[#0C0F14] dark:text-white mb-4">
+            <h1 className="text-3xl font-extrabold text-sb-ink mb-4">
               {slide.title}
             </h1>
-            <p className="text-base text-gray-500 dark:text-gray-400 max-w-sm mx-auto leading-relaxed">
+            <p className="text-base text-sb-ink-2 max-w-sm mx-auto leading-relaxed">
               {slide.description}
             </p>
           </motion.div>
@@ -99,15 +103,16 @@ export default function OnboardingPage() {
       </div>
 
       {/* Dots */}
-      <div className="flex justify-center gap-2 mb-8">
-        {SLIDES.map((_, i) => (
-          <div
-            key={i}
-            className={`h-1.5 rounded-full transition-all duration-300 ${
+      <div className="mb-8 flex justify-center gap-2" role="group" aria-label={`Slide ${currentSlide + 1} of ${SLIDES.length}`}>
+        {SLIDES.map((item, i) => (
+          <span
+            key={item.title}
+            aria-hidden="true"
+            className={`h-1.5 rounded-full transition-all duration-300 motion-reduce:transition-none ${
               i === currentSlide ? "w-8" : "w-2"
             }`}
             style={{
-              backgroundColor: i === currentSlide ? slide.color : "#2C2C2E",
+              backgroundColor: i === currentSlide ? item.color : "var(--sb-line-strong)",
             }}
           />
         ))}
