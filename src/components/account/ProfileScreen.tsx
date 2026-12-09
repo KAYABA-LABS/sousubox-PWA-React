@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useClerk } from "@clerk/nextjs";
-import { CheckCircle2, Circle, Crown, LifeBuoy, Pencil, ShieldCheck, UserRound, Wallet } from "lucide-react";
+import { CheckCircle2, Circle, Crown, LifeBuoy, Pencil, ShieldCheck, UserRound, Users, Wallet } from "lucide-react";
 import { Badge, Card, CardHeader, HeroCard, InitialsAvatar, LinkButton, ListRow, Skeleton } from "@/components/ds";
 import { AppShell } from "@/components/shell/AppShell";
 import { humanizeEnum, initialsOf } from "@/lib/format";
@@ -139,6 +139,10 @@ export function ProfileScreen() {
           <ListRow label="Transaction PIN" href="/manage/security" />
           <ListRow label="Security overview" href="/settings/security-overview" />
           <ListRow label="Identity check" value={data.isLoading ? "Loading…" : (KYC_LABELS[data.kycStatus] ?? "Not started")} href="/kyc" />
+        </RowsCard>
+        <RowsCard icon={Users} title="Moderator">
+          <ListRow label="Moderator application" value="Apply or check status" href="/manage/moderator" />
+          <ListRow label="Moderator console" value="Pools & new pool" href="/manage/group-pools" />
         </RowsCard>
         <RowsCard icon={Wallet} title="Payment methods">
           {data.fundingSources.map((source) => (
