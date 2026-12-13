@@ -7,21 +7,12 @@ import { Loader2 } from "lucide-react";
 
 export default function HomePage() {
   const router = useRouter();
-  const { isLoaded, userId, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn } = useAuth();
 
   useEffect(() => {
     if (!isLoaded) return;
 
-    if (isSignedIn) {
-      router.replace("/dashboard");
-    } else {
-      const hasSeenOnboarding = localStorage.getItem("Sousubox_onboarded");
-      if (hasSeenOnboarding) {
-        router.replace("/signin");
-      } else {
-        router.replace("/splash");
-      }
-    }
+    router.replace(isSignedIn ? "/dashboard" : "/signin");
   }, [isLoaded, isSignedIn, router]);
 
   return (
