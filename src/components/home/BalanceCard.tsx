@@ -1,4 +1,4 @@
-import { ArrowUpRight, Plus, Send, Wallet } from "lucide-react";
+import { Plus } from "lucide-react";
 import { LinkButton, Skeleton } from "@/components/ds";
 import type { UserCheckingAccount } from "@/lib/api";
 import { formatGHS } from "@/lib/format";
@@ -6,21 +6,6 @@ import { formatGHS } from "@/lib/format";
 interface BalanceCardProps {
   account: UserCheckingAccount | null;
   isLoading: boolean;
-}
-
-/** Round outlined icon action shown disabled, with its reason, until the feature launches. */
-function DisabledAction({ label, icon: Icon }: { label: string; icon: typeof Send }) {
-  return (
-    <button
-      type="button"
-      disabled
-      aria-label={`${label} (not available yet)`}
-      title={`${label} isn’t available yet`}
-      className="flex size-10 cursor-not-allowed items-center justify-center rounded-full border border-white/15 text-white/40"
-    >
-      <Icon aria-hidden="true" className="size-[18px]" strokeWidth={1.75} />
-    </button>
-  );
 }
 
 /** A labeled pocket in the account breakdown. */
@@ -43,26 +28,26 @@ export function BalanceCard({ account, isLoading }: BalanceCardProps) {
   const owed = Number(account?.amountOwedBalance ?? 0);
 
   return (
-    <section aria-labelledby="balance-label" className="grid gap-8 rounded-sb-hero bg-sb-hero p-6 text-white shadow-sb-pop sm:p-7 md:grid-cols-[1fr_1fr]">
-      <div className="flex flex-col">
-        <p id="balance-label" className="flex items-center gap-2.5 text-[14px] text-white/85">
-          <Wallet aria-hidden="true" className="size-[18px]" strokeWidth={1.75} />
+    <section aria-labelledby="balance-label" className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-8 rounded-sb-hero bg-sb-hero p-6 text-white shadow-sb-pop sm:p-7 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="flex min-w-0 flex-col">
+        <p id="balance-label" className="text-[14px] text-white/85">
           Available balance
         </p>
         {isLoading ? (
-          <Skeleton className="mt-4 h-11 w-64 bg-white/10" />
+          <Skeleton className="mt-3 h-11 w-64 bg-white/10" />
         ) : (
-          <p className="mt-3 text-[2.5rem] leading-none font-bold tracking-[-0.03em] tabular sm:text-[2.75rem]">{formatGHS(available)}</p>
+          <p className="mt-3 flex flex-wrap items-baseline gap-2 leading-none tracking-[-0.03em] tabular">
+            <span className="text-[1.25rem] font-medium tracking-normal text-white/70">GHS</span>
+            <span className="break-all text-[2rem] font-bold min-[375px]:text-[2.5rem] sm:text-[2.75rem]">{formatGHS(available).replace(/^GHS\s/, "")}</span>
+          </p>
         )}
-        <p className="mt-3 text-[13px] text-white/65">Ready to save, send or contribute.</p>
-        <div className="mt-6 flex items-center gap-3 md:mt-auto">
-          <LinkButton href="/deposit" variant="light" icon={Plus} className="h-10 px-4">
+        <p className="mt-3 text-[14px] text-white/75">Ready to save or contribute.</p>
+        <div className="mt-6 md:mt-auto md:pt-6">
+          <LinkButton href="/deposit" variant="light" icon={Plus} className="h-11 w-full px-5 sm:w-auto">
             Add money
           </LinkButton>
-          <DisabledAction label="Withdraw" icon={ArrowUpRight} />
-          <DisabledAction label="Send money" icon={Send} />
         </div>
-        <p className="mt-2 text-[12px] text-white/60">Withdrawals and sending money aren’t available yet. Add money and join pools in the meantime.</p>
+        <p className="mt-3 text-[12px] text-white/70">Withdrawals and sending aren’t available yet.</p>
       </div>
 
       <div className="flex flex-col justify-center gap-5 md:border-l md:border-white/10 md:pl-8">

@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { BarChart3, ChevronRight, ShieldAlert, UsersRound, type LucideIcon } from "lucide-react";
+import { ChevronRight, ShieldAlert, type LucideIcon } from "lucide-react";
 import { Card, EmptyNote, IconTile, LinkButton, SectionHeader, Skeleton, TextLink } from "@/components/ds";
 import { PoolFeatureCard } from "@/components/pools/PoolFeatureCard";
 import { SavingsAccountCard } from "@/components/savings/SavingsAccountCard";
@@ -54,19 +54,19 @@ export function HomeMain({ data }: { data: HomeData }) {
         <div className="relative z-10 min-w-0 md:max-w-[calc(100%-13rem)]">
           <p className="text-[17px] font-semibold text-sb-brand-600">
             {greetingForNow()}
-            {firstName ? `, ${firstName}` : ""} <span aria-hidden="true">👋</span>
+            {firstName ? `, ${firstName}` : ""}
           </p>
           <h1 className="mt-2 text-[1.625rem] leading-[1.04] font-bold tracking-[-0.04em] text-sb-ink min-[375px]:text-[2.125rem] sm:text-[2.625rem] xl:text-[3.125rem]">
             Your money,
             <br />
-            <span className="block whitespace-nowrap">beautifully <span className="text-sb-brand-600">organized.</span></span>
+            <span className="block">beautifully <span className="text-sb-brand-600">organized.</span></span>
           </h1>
-          <p className="mt-3 text-[17px] text-sb-ink-2">Save, grow and achieve more with sousubox.</p>
+          <p className="mt-3 text-[17px] text-pretty text-sb-ink-2">Save with people you trust, one cycle at a time.</p>
           <div className="mt-5 flex flex-wrap gap-3">
             <LinkButton href="/pools?tab=discover" size="md" trailingArrow>
-              Explore your options
+              Find a pool
             </LinkButton>
-            <LinkButton href="/social" variant="outline" size="md" icon={UsersRound}>
+            <LinkButton href="/social" variant="outline" size="md">
               Your community
             </LinkButton>
           </div>
@@ -86,16 +86,16 @@ export function HomeMain({ data }: { data: HomeData }) {
       <BalanceCard account={data.account} isLoading={data.isLoading} />
 
       <section className="flex flex-col gap-4">
-        <SectionHeader icon={UsersRound} title="Popular Pools" action={<TextLink href="/pools?tab=discover">See all</TextLink>} />
+        <SectionHeader title="Popular pools" action={<TextLink href="/pools?tab=discover">See all</TextLink>} />
         {data.isLoading ? (
           <div className="grid gap-4 md:grid-cols-2">
-            <Skeleton className="h-[120px] rounded-sb-card" />
-            <Skeleton className="h-[120px] rounded-sb-card" />
+            <Skeleton className="h-[184px] rounded-sb-card" />
+            <Skeleton className="h-[184px] rounded-sb-card" />
           </div>
         ) : data.popularPools.length ? (
           <div className="grid gap-4 md:grid-cols-2">
-            {data.popularPools.map((pool, i) => (
-              <PoolFeatureCard key={pool.id} pool={pool} emblem={i === 0 ? "photo" : "crown"} />
+            {data.popularPools.map((pool) => (
+              <PoolFeatureCard key={pool.id} pool={pool} />
             ))}
           </div>
         ) : (
@@ -106,7 +106,7 @@ export function HomeMain({ data }: { data: HomeData }) {
       </section>
 
       <section className="flex flex-col gap-4">
-        <SectionHeader icon={BarChart3} title="Your Savings" />
+        <SectionHeader title="Your savings" />
         {INVEST_ENABLED ? (
           <div className="grid gap-3 sm:grid-cols-3">
             {SAVINGS_PRODUCTS.slice(0, 3).map((product) => (
