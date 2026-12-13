@@ -236,7 +236,7 @@ export function GroupPoolInvitePreview({ onRequestSubmitted }: { onRequestSubmit
   };
 
   return (
-    <section aria-labelledby="invite-preview-title">
+    <section aria-label="Pool invite" className="contents">
       <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="outline"
@@ -251,7 +251,7 @@ export function GroupPoolInvitePreview({ onRequestSubmitted }: { onRequestSubmit
       </div>
 
       {open && (
-        <Card id="group-pool-invite-preview" className="mt-4">
+        <Card id="group-pool-invite-preview" className="sm:col-span-2">
           <h2 id="invite-preview-title" className="text-[18px] font-semibold text-sb-ink">Preview a pool invite</h2>
           <p className="mt-1 max-w-[65ch] text-[14px] leading-relaxed text-sb-ink-2">
             Enter the 8-character code you received to review the pool&apos;s contribution, payout and rules before requesting membership.

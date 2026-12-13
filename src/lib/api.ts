@@ -288,6 +288,7 @@ export interface PoolMemberRef {
 
 export interface ActivePoolListItem {
   id: string;
+  status: string;
   currentCycle: number;
   totalCycles: number;
   contributionAmount: number;
@@ -381,6 +382,8 @@ export interface JoinedPoolDetails {
   payoutAmount: number;
   frequency: string;
   totalCycles: number;
+  /** Days between payouts (1 = daily, 7 = weekly); absent on older backends. */
+  payoutIntervalDays?: number;
   startDate: string | null;
   nextContributionDue: string | null;
   joinedAt: string;
@@ -410,6 +413,12 @@ export interface AvailablePoolDetails {
   contributionAmount: number;
   payoutAmount: number;
   joinAmount: number;
+  /** Refundable part of joinAmount, held as cover for missed contributions; absent on older backends. */
+  securityReserve?: number;
+  /** Non-refundable part of joinAmount; absent on older backends. */
+  joiningFee?: number;
+  /** Days between payouts (1 = daily, 7 = weekly); absent on older backends. */
+  payoutIntervalDays?: number;
   frequency: string;
   totalCycles: number;
   startDate: string | null;

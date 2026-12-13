@@ -7,15 +7,16 @@ import type { PoolMemberRef } from "@/lib/api";
 import type { ContributionRingStatus } from "./activePoolDerivations";
 
 const SIZE_CLASSES = {
-  xs: "w-6 h-6 text-[9px]",
-  sm: "w-8 h-8 text-[10px]",
+  xs: "w-6 h-6 text-[10px]",
+  sm: "w-8 h-8 text-[11px]",
   md: "w-10 h-10 text-xs",
 } as const;
 
+// Ring colours come from the sb palette rather than stock amber and red.
 const RING_CLASSES: Record<ContributionRingStatus, string> = {
   paid: "ring-2 ring-sb-brand-500 dark:ring-sb-brand-400",
-  pending: "ring-2 ring-amber-500 dark:ring-amber-400",
-  overdue: "ring-2 ring-red-500 dark:ring-red-400",
+  pending: "ring-2 ring-sb-amber",
+  overdue: "ring-2 ring-sb-danger",
 };
 
 interface MemberAvatarProps {
@@ -37,7 +38,7 @@ export function MemberAvatar({ user, status, size = "sm", muted, className, capt
       aria-label={name}
       className={cn(
         SIZE_CLASSES[size],
-        "ring-offset-2 ring-offset-white dark:ring-offset-sb-surface",
+        "ring-offset-2 ring-offset-sb-surface",
         status && RING_CLASSES[status],
         muted && "opacity-50 grayscale",
         className
@@ -53,7 +54,7 @@ export function MemberAvatar({ user, status, size = "sm", muted, className, capt
   return (
     <div className="flex flex-col items-center gap-1">
       {avatar}
-      <span className="text-[10px] font-semibold text-sb-ink-2 tabular-nums">{caption}</span>
+      <span className="text-[12px] font-medium text-sb-ink-2 tabular-nums">{caption}</span>
     </div>
   );
 }

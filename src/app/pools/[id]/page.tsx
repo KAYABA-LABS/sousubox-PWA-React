@@ -2,25 +2,29 @@
 
 import React, { Suspense, useState, useEffect } from "react";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
-import { motion } from "framer-motion";
 import { useAuth, useUser } from "@/lib/session";
 import { usePoolService } from "@/services/poolService";
 import { ApiError } from "@/lib/api";
 import type { ActivePoolDetails, JoinedPoolDetails } from "@/lib/api";
-import { ArrowLeft, Users, Calendar, Loader2, Landmark, Info, CheckCircle2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { PoolCycleHeroCard } from "@/components/pools/PoolCycleHeroCard";
-import { ContributionStatusCard } from "@/components/pools/ContributionStatusCard";
-import { MyContributionStatusCard } from "@/components/pools/MyContributionStatusCard";
-import { PoolActivityTabs } from "@/components/pools/PoolActivityTabs";
+import { ActivePoolView } from "@/components/pools/ActivePoolView";
+import { PoolDetailHeader } from "@/components/pools/PoolDetailHeader";
+import { LinkButton } from "@/components/ds";
 import { LeavePoolPanel } from "@/components/pools/LeavePoolPanel";
-import { currentCycleMemberStatuses, groupCompletedCycles, memberContributionProgress, payoutRows } from "@/components/pools/activePoolDerivations";
+import { SegmentMeter } from "@/components/pools/SegmentMeter";
+import { PayoutBreakdown, explainPayout } from "@/components/pools/PayoutBreakdown";
+import { cn } from "@/lib/utils";
+import { formatGHS, humanizeEnum } from "@/lib/format";
+import { perPeriod, shortPoolName } from "@/lib/pool-format";
 
+/** "14 November 2026", or null when there is no date. */
 function formatLongDate(value: string | null) {
   if (!value) return null;
-  return new Date(value).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+  return new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 }
 
+/** Pool detail route: picks the active or joined view for the pool. */
 export default function PoolDetailPage() {
   return (
     <Suspense
@@ -35,6 +39,7 @@ export default function PoolDetailPage() {
   );
 }
 
+/** Loads the pool as active, falling back to joined when it has not started. */
 function PoolDetailContent() {
   const router = useRouter();
   const params = useParams();
@@ -99,24 +104,20 @@ function PoolDetailContent() {
 
   if (loadError || !viewMode) {
     return (
-      <div className="min-h-screen bg-sb-canvas flex flex-col items-center justify-center p-6 text-center">
-        <Landmark className="w-12 h-12 text-sb-ink-3 mb-4" />
-        <p className="text-lg font-bold text-sb-ink">Pool Not Found</p>
-        <p className="text-sm text-sb-ink-2 mt-1 mb-6">
-          {loadError || "The requested pool does not exist or you lack permission to view it."}
+      <main id="main-content" className="flex min-h-screen flex-col items-center justify-center bg-sb-canvas p-6 text-center">
+        <h1 className="text-[20px] font-semibold text-balance text-sb-ink">We couldn’t open this pool</h1>
+        <p className="mt-2 max-w-sm text-[14px] leading-relaxed text-pretty text-sb-ink-2">
+          {loadError || "It may no longer exist, or you may not have access to it."}
         </p>
-        <button
-          onClick={() => router.push("/pools")}
-          className="px-6 py-2.5 bg-sb-brand-800 hover:bg-sb-brand-700 active:scale-95 text-white font-bold text-xs rounded-full transition-all"
-        >
-          Back to Pools
-        </button>
-      </div>
+        <LinkButton href="/pools" className="mt-6">
+          Back to pools
+        </LinkButton>
+      </main>
     );
   }
 
   return viewMode === "active" && activeDetails ? (
-    <ActiveView details={activeDetails} onBack={() => router.back()} onContribute={() => router.push(`/pools/${poolId}/contribute`)} />
+    <ActivePoolView details={activeDetails} onBack={() => router.back()} onContribute={() => router.push(`/pools/${poolId}/contribute`)} />
   ) : joinedDetails ? (
     <JoinedView
       details={joinedDetails}
@@ -126,123 +127,51 @@ function PoolDetailContent() {
   ) : null;
 }
 
-function StatTile({ icon: Icon, label, value, accent }: { icon: React.ElementType; label: string; value: React.ReactNode; accent?: "primary" | "gold" }) {
-  const tone =
-    accent === "gold"
-      ? { bg: "bg-[#D4A843]/10 dark:bg-[#D4A843]/15 border border-[#D4A843]/25 dark:border-[#D4A843]/25", text: "text-[#B58A28] dark:text-[#E2BB5C]" }
-      : accent === "primary"
-      ? { bg: "bg-sb-brand-800/10 dark:bg-sb-brand-700/10 border border-sb-brand-600/15", text: "text-sb-brand-600" }
-      : { bg: "bg-sb-canvas dark:bg-white/5 border border-sb-line", text: "text-sb-ink-2" };
+const panelClass = "rounded-sb-card border border-sb-line bg-sb-surface p-5 shadow-sb-card sm:p-6";
+
+/** A label above a figure; the payout is the answer people open this page for, so it is set larger. */
+function Figure({ label, value, unit, emphasis = false }: { label: string; value: React.ReactNode; unit?: string; emphasis?: boolean }) {
   return (
-    <div className={`rounded-xl p-3 ${tone.bg}`}>
-      <div className={`flex items-center gap-1.5 mb-1 ${tone.text}`}>
-        <Icon className="w-3.5 h-3.5" />
-        <span className="text-[9px] font-semibold uppercase tracking-wider">{label}</span>
-      </div>
-      <p className={`text-sm font-bold ${accent ? tone.text : "text-sb-ink"}`}>{value}</p>
+    <div className="flex items-baseline justify-between gap-4 md:block">
+      <dt className="text-[13px] text-sb-ink-2">{label}</dt>
+      <dd className={cn("font-semibold tabular text-sb-ink md:mt-1", emphasis ? "text-[22px] leading-8 text-sb-brand-700 md:text-[24px] dark:text-sb-brand-400" : "text-[18px] leading-8 md:text-[20px]")}>{value}{unit && <span className="ml-1.5 text-[13px] font-normal text-sb-ink-2">{unit}</span>}</dd>
     </div>
   );
 }
 
-function DetailHeader({ title, badgeLabel, badgeTone, onBack }: { title: string; badgeLabel: string; badgeTone: "emerald" | "amber"; onBack: () => void }) {
+/** A segmented circle represents the total number of cycles, not progress through them. */
+function CycleCount({ total }: { total: number }) {
+  const segments = Math.max(1, Math.min(Math.round(total), 60));
+  const circumference = 2 * Math.PI * 42;
+  const segmentLength = circumference / segments;
+
   return (
-    <motion.header
-      initial={{ opacity: 0, y: -10 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="px-5 pt-6 pb-4 max-w-xl mx-auto w-full flex items-center justify-between"
-    >
-      <div className="flex items-center gap-3">
-        <button
-          onClick={onBack}
-          aria-label="Go back"
-          className="w-10 h-10 rounded-full bg-sb-surface border border-sb-line flex items-center justify-center shrink-0 hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4 text-sb-ink" />
-        </button>
-        <h1 className="text-lg font-bold text-sb-ink tracking-tight">{title}</h1>
+    <div className="flex items-center gap-4 border-t border-sb-line pt-5 md:flex-col md:items-start md:gap-3 md:pt-6">
+      <div className="relative flex size-24 shrink-0 items-center justify-center" aria-hidden="true">
+        <svg viewBox="0 0 100 100" className="absolute inset-0 size-full -rotate-90">
+          <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" strokeWidth="5" strokeDasharray={`${segmentLength * 0.68} ${segmentLength * 0.32}`} className="text-sb-brand-600" />
+        </svg>
+        <span className="text-center text-[25px] leading-none font-semibold text-sb-ink tabular">{total}</span>
       </div>
-      <span
-        className={`px-2.5 py-1 rounded-full text-[9px] font-bold tracking-wide uppercase ${
-          badgeTone === "emerald" ? "bg-sb-tint dark:bg-sb-brand-500/10 text-sb-brand-700 dark:text-sb-brand-400" : "bg-amber-100 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400"
-        }`}
-      >
-        {badgeLabel}
-      </span>
-    </motion.header>
+      <div>
+        <dt className="text-[14px] font-semibold text-sb-ink">Total cycles</dt>
+        <dd className="mt-1 text-[13px] leading-snug text-sb-ink-2">{total} {total === 1 ? "cycle" : "cycles"} in this pool</dd>
+      </div>
+    </div>
   );
 }
 
-function ActiveView({
-  details,
-  onBack,
-  onContribute,
-}: {
-  details: ActivePoolDetails;
-  onBack: () => void;
-  onContribute: () => void;
-}) {
-  const currentCycleEntries = currentCycleMemberStatuses(details);
-  const completedCycles = groupCompletedCycles(details);
-  const payouts = payoutRows(details);
-
+/** One label and value line in the membership list. */
+function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <main id="main-content" role="main" className="min-h-screen bg-sb-canvas flex flex-col pb-36 font-sans">
-      <DetailHeader
-        title={details.nickname}
-        badgeLabel={details.healthLabel === "ON_TRACK" ? "On Track" : "At Risk"}
-        badgeTone={details.healthLabel === "ON_TRACK" ? "emerald" : "amber"}
-        onBack={onBack}
-      />
-
-      <div className="flex-1 px-5 max-w-xl mx-auto w-full space-y-4">
-        <PoolCycleHeroCard
-          tier={details.tier}
-          cyclePot={details.cyclePot}
-          contributionAmount={details.myContribution?.amount ?? null}
-          currentCycle={details.currentCycle}
-          totalCycles={details.totalCycles}
-          daysLeftInCycle={details.daysLeftInCycle}
-        />
-
-        <ContributionStatusCard
-          entries={currentCycleEntries}
-          contributedCount={details.contributedCount}
-          totalMembers={details.totalMembers}
-          progress={memberContributionProgress(details)}
-        />
-
-        {details.myContribution && (
-          <MyContributionStatusCard myContribution={details.myContribution} currentCycle={details.currentCycle} />
-        )}
-
-        <PoolActivityTabs completedCycles={completedCycles} payouts={payouts} />
-      </div>
-
-      {details.myContribution && !details.myContribution.paidThisCycle && (
-        <div className="fixed bottom-0 left-0 right-0 lg:left-[272px] px-5 pb-8 pt-4 bg-sb-canvas/95 backdrop-blur-xl border-t border-sb-line z-30">
-          <div className="max-w-xl mx-auto">
-            <button
-              onClick={onContribute}
-              className="w-full h-14 bg-sb-brand-800 hover:bg-sb-brand-700 active:scale-[0.99] text-white font-bold rounded-2xl transition-all"
-            >
-              Contribute GHS {details.myContribution.amount}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {details.myContribution?.paidThisCycle && (
-        <div className="fixed bottom-0 left-0 right-0 lg:left-[272px] px-5 pb-8 pt-4 bg-sb-canvas/95 backdrop-blur-xl border-t border-sb-line z-30">
-          <div className="max-w-xl mx-auto flex items-center justify-center gap-2 h-14 bg-sb-tint dark:bg-sb-brand-500/10 text-sb-brand-700 dark:text-sb-brand-400 font-bold rounded-2xl">
-            <CheckCircle2 className="w-5 h-5" /> Paid for this cycle
-          </div>
-        </div>
-      )}
-    </main>
+    <div className="flex items-baseline justify-between gap-4 py-2.5">
+      <dt className="text-[14px] text-sb-ink-2">{label}</dt>
+      <dd className="text-right text-[14px] font-semibold text-sb-ink tabular">{value}</dd>
+    </div>
   );
 }
 
-/** Joined pool that has not started: membership details and, while forming, the leave action. */
+/** Joined pool that has not started: the description beside the figures, seats filling, and membership with the leave action. */
 function JoinedView({
   details,
   onBack,
@@ -253,67 +182,72 @@ function JoinedView({
   leave: { userId: string; poolId: string; onLeft: () => void } | null;
 }) {
   const startLabel = formatLongDate(details.startDate);
+  const max = details.template.maxMembers;
+  const seatsLabel = `${details.currentMemberCount} of ${max} seats filled`;
+  const explained = !!explainPayout({ intervalDays: details.payoutIntervalDays, members: max, contribution: details.contributionAmount, payout: details.payoutAmount });
 
   return (
-    <main id="main-content" role="main" className="min-h-screen bg-sb-canvas flex flex-col pb-16 font-sans">
-      <DetailHeader title={details.template.name} badgeLabel="Forming" badgeTone="amber" onBack={onBack} />
+    <main id="main-content" role="main" className="flex min-h-screen flex-col bg-sb-canvas pb-16 font-sans">
+      <PoolDetailHeader title={shortPoolName(details.template.name)} badgeLabel="Forming" badgeTone="amber" onBack={onBack} wide />
 
-      <div className="flex-1 px-5 max-w-xl mx-auto w-full space-y-4">
-        <div className="bg-sb-surface border border-sb-line rounded-[24px] p-5 shadow-[0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-black/20">
-          <p className="text-[10px] text-sb-ink-2 uppercase tracking-wider font-semibold mb-1">{details.template.tier} Tier</p>
-          {details.template.description && (
-            <p className="text-sm text-sb-ink-2 leading-relaxed mb-4">{details.template.description}</p>
-          )}
-          <div className="grid grid-cols-3 gap-2">
-            <StatTile icon={Landmark} label="Contribution" value={`GHS ${details.contributionAmount}`} />
-            <StatTile icon={Landmark} label="Payout" value={`GHS ${details.payoutAmount}`} accent="gold" />
-            <StatTile icon={Calendar} label="Cycles" value={details.totalCycles} />
+      <div className="mx-auto w-full max-w-5xl flex-1 space-y-4 px-5 lg:space-y-6">
+        <section aria-label="Pool overview" className="overflow-hidden rounded-sb-card border border-sb-line bg-sb-surface shadow-sb-card md:grid md:grid-cols-[minmax(0,1fr)_17rem]">
+          <div className="p-5 sm:p-6 lg:p-8">
+            <PayoutBreakdown
+              tier={details.template.tier}
+              description={details.template.description}
+              intervalDays={details.payoutIntervalDays}
+              members={max}
+              contribution={details.contributionAmount}
+              payout={details.payoutAmount}
+            />
           </div>
-        </div>
+          <dl className="grid content-start gap-4 border-t border-sb-line bg-sb-surface-2 p-5 sm:p-6 md:gap-6 md:border-t-0 md:border-l lg:p-8">
+            {explained ? (
+              <Figure label="You contribute" value={formatGHS(details.contributionAmount)} unit={perPeriod(details.frequency)} emphasis />
+            ) : (
+              <>
+                <Figure label="Payout" value={formatGHS(details.payoutAmount)} emphasis />
+                <Figure label="Contribution" value={formatGHS(details.contributionAmount)} />
+              </>
+            )}
+            <CycleCount total={details.totalCycles} />
+          </dl>
+        </section>
 
-        <div className="bg-sb-surface border border-sb-line rounded-[24px] p-5 shadow-[0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-black/20">
-          <h3 className="text-xs font-bold text-sb-ink uppercase tracking-wide mb-3">Membership</h3>
-          <div className="flex items-center justify-between py-1.5">
-            <span className="text-sm text-sb-ink-2">Joined</span>
-            <span className="text-sm font-semibold text-sb-ink">{formatLongDate(details.joinedAt) || "—"}</span>
-          </div>
-          <div className="flex items-center justify-between py-1.5">
-            <span className="text-sm text-sb-ink-2">Status</span>
-            <span className="text-sm font-semibold text-sb-ink">{details.memberStatus}</span>
-          </div>
-          <div className="flex items-center justify-between py-1.5">
-            <span className="text-sm text-sb-ink-2">Entry fee</span>
-            <span className="text-sm font-semibold text-sb-ink">GHS {details.template.joiningFee}</span>
-          </div>
-        </div>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-6">
+          <section aria-labelledby="seats-heading" className={panelClass}>
+            <div className="flex items-baseline justify-between gap-4">
+              <h2 id="seats-heading" className="text-[15px] font-semibold text-sb-ink">
+                Pool members
+              </h2>
+              <p className="text-[14px] text-sb-ink-2">
+                <span className="font-semibold text-sb-ink tabular">{details.spotsRemaining}</span> {details.spotsRemaining === 1 ? "seat" : "seats"} left
+              </p>
+            </div>
+            <SegmentMeter className="mt-4" filled={details.currentMemberCount} total={max} label={seatsLabel} />
+            <p className="mt-3 text-[14px] text-sb-ink-2">
+              <span className="font-semibold text-sb-ink tabular">{details.currentMemberCount}</span> of <span className="tabular">{max}</span> members have joined
+            </p>
+            <div className="mt-6">
+              <p className="text-[15px] font-medium text-sb-ink">{startLabel ? `Starts on ${startLabel}` : "Starts once the pool fills"}</p>
+              <p className="mt-1 text-[14px] text-sb-ink-2">We’ll tell you when it starts and your first contribution is due.</p>
+            </div>
+          </section>
 
-        <div className="bg-sb-surface border border-sb-line rounded-[24px] p-5 shadow-[0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-black/20">
-          <h3 className="text-xs font-bold text-sb-ink uppercase tracking-wide mb-3">Capacity</h3>
-          <div className="flex items-center justify-between mb-2">
-            <span className="flex items-center gap-1.5 text-sm text-sb-ink-2">
-              <Users className="w-4 h-4" /> {details.currentMemberCount}/{details.template.maxMembers} members
-            </span>
-            <span className="px-2.5 py-1 rounded-full bg-sb-tint dark:bg-sb-brand-500/10 text-sb-brand-700 dark:text-sb-brand-400 text-xs font-bold">
-              {details.spotsRemaining} spots left
-            </span>
-          </div>
+          <section aria-labelledby="membership-heading" className={panelClass}>
+            <h2 id="membership-heading" className="text-[15px] font-semibold text-sb-ink">
+              Your membership
+            </h2>
+            <dl className="mt-2">
+              <Row label="Joined" value={formatLongDate(details.joinedAt) || "—"} />
+              <Row label="Status" value={humanizeEnum(details.memberStatus)} />
+              <Row label="Entry fee" value={formatGHS(details.template.joiningFee)} />
+            </dl>
+          </section>
         </div>
 
         {leave && <LeavePoolPanel userId={leave.userId} poolId={leave.poolId} onLeft={leave.onLeft} />}
-
-        <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-[24px] p-5">
-          <div className="flex items-start gap-3">
-            <Info className="w-5 h-5 text-amber-700 dark:text-amber-400 mt-0.5 shrink-0" />
-            <div>
-              <p className="text-sm text-sb-ink font-medium">
-                {startLabel ? `Starts on ${startLabel}` : "Start date to be confirmed once the pool fills"}
-              </p>
-              <p className="text-xs text-sb-ink-2 mt-1">
-                You&apos;ll be notified once this pool activates and your first contribution becomes due.
-              </p>
-            </div>
-          </div>
-        </div>
       </div>
     </main>
   );

@@ -45,22 +45,24 @@ export function LeavePoolPanel({ userId, poolId, onLeft }: LeavePoolPanelProps) 
   };
 
   return (
-    <div className="rounded-[24px] border border-sb-line bg-sb-surface p-5">
-      <h3 className="text-xs font-bold tracking-wide text-sb-ink uppercase">Leave this pool</h3>
-      <p className="mt-2 text-sm text-sb-ink-2">
-        You can leave while the pool is still forming. Your security reserve is refunded. The entry fee is not.
-      </p>
+    <div className="rounded-sb-card border border-sb-line bg-sb-surface p-5 shadow-sb-card sm:p-6 md:flex md:items-center md:justify-between md:gap-8">
+      <div className="min-w-0">
+        <h2 className="text-[15px] font-semibold text-sb-ink">Leave this pool</h2>
+        <p className="mt-1 max-w-[56ch] text-[14px] text-sb-ink-2">
+          You can leave while the pool is still forming. Your security reserve is refunded. The entry fee is not.
+        </p>
+      </div>
       <AlertDialog>
         <AlertDialogTrigger asChild>
           <button
             type="button"
             disabled={pending}
-            className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-sb-danger/40 px-4 text-[14px] font-semibold text-sb-danger transition-colors hover:bg-sb-danger-tint focus-visible:outline-2 focus-visible:outline-sb-danger disabled:pointer-events-none disabled:opacity-50"
+            className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 md:mt-0 md:w-auto md:shrink-0 md:px-6 rounded-full border border-sb-danger/40 px-4 text-[14px] font-semibold text-sb-danger transition-colors hover:bg-sb-danger-tint focus-visible:outline-2 focus-visible:outline-sb-danger disabled:pointer-events-none disabled:opacity-50"
           >
             <LogOut aria-hidden="true" className="size-4" /> Leave pool
           </button>
         </AlertDialogTrigger>
-        <AlertDialogContent className="rounded-2xl border-sb-line bg-sb-surface text-sb-ink">
+        <AlertDialogContent className="sm:max-w-lg">
           <AlertDialogHeader>
             <AlertDialogTitle>Leave this pool?</AlertDialogTitle>
             <AlertDialogDescription className="text-sb-ink-2">

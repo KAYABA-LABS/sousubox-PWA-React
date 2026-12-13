@@ -1,7 +1,7 @@
 "use client";
 
-import { cn } from "@/lib/utils";
 import { MemberAvatar } from "./MemberAvatar";
+import { SegmentMeter } from "./SegmentMeter";
 import { contributionRingStatus, type MemberContributionProgress } from "./activePoolDerivations";
 import type { ActivePoolContributionEntry } from "@/lib/api";
 
@@ -13,48 +13,59 @@ interface ContributionStatusCardProps {
   progress: Map<string, MemberContributionProgress>;
 }
 
-/** Current-cycle contribution avatars with each member's paid/total count. */
-export function ContributionStatusCard({ entries, contributedCount, totalMembers, progress }: ContributionStatusCardProps) {
+/** One labelled group of member avatars ("Paid", "Still to pay"), each with its paid/total count. */
+function MemberGroup({ title, note, entries, progress }: { title: string; note?: string; entries: ActivePoolContributionEntry[]; progress: Map<string, MemberContributionProgress> }) {
+  if (entries.length === 0) return null;
   return (
-    <div className="bg-sb-surface border border-sb-line rounded-[24px] p-5 shadow-[0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-black/20">
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="text-xs font-bold text-sb-ink uppercase tracking-wide">Contributions Status</h3>
-        <span className="text-xs text-sb-ink-2 font-medium">
-          <span className="font-bold text-sb-brand-600 dark:text-sb-brand-400">{contributedCount}</span> of {totalMembers} paid
-        </span>
-      </div>
-      {entries.length === 0 ? (
-        <p className="text-xs text-sb-ink-2">No contribution data for this cycle yet.</p>
-      ) : (
-        <div className="flex flex-wrap gap-3 mb-4">
-          {entries.map((e) => {
-            const member = progress.get(e.user.id);
-            return (
+    <div>
+      <h3 className="text-[13px] text-sb-ink-2">
+        {title} <span className="font-semibold text-sb-ink tabular">{entries.length}</span>
+        {note && <span className="text-sb-danger"> · {note}</span>}
+      </h3>
+      <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-4">
+        {entries.map((entry) => {
+          const member = progress.get(entry.user.id);
+          return (
+            <li key={entry.user.id}>
               <MemberAvatar
-                key={e.user.id}
-                user={e.user}
-                status={contributionRingStatus(e)}
+                user={entry.user}
+                status={contributionRingStatus(entry)}
                 size="md"
                 caption={member ? `${member.paid}/${member.total}` : undefined}
               />
-            );
-          })}
-        </div>
-      )}
-      <div className="flex items-center gap-4 pt-3 border-t border-sb-line">
-        <LegendDot colorClassName="bg-sb-brand-500" label="Paid" />
-        <LegendDot colorClassName="bg-amber-500" label="Pending" />
-        <LegendDot colorClassName="bg-red-500" label="Overdue" />
-      </div>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
 
-function LegendDot({ colorClassName, label }: { colorClassName: string; label: string }) {
+/** Who has paid this cycle: a meter of paid members, then paid and unpaid members in separate groups. */
+export function ContributionStatusCard({ entries, contributedCount, totalMembers, progress }: ContributionStatusCardProps) {
+  const paid = entries.filter((entry) => contributionRingStatus(entry) === "paid");
+  const overdue = entries.filter((entry) => contributionRingStatus(entry) === "overdue");
+  const unpaid = [...overdue, ...entries.filter((entry) => contributionRingStatus(entry) === "pending")];
+
   return (
-    <div className="flex items-center gap-1.5">
-      <span className={cn("w-2 h-2 rounded-full", colorClassName)} />
-      <span className="text-[10px] text-sb-ink-2 font-medium">{label}</span>
-    </div>
+    <section aria-labelledby="paid-heading" className="rounded-sb-card border border-sb-line bg-sb-surface p-5 shadow-sb-card sm:p-6">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 id="paid-heading" className="text-[15px] font-semibold text-sb-ink">This cycle’s contributions</h2>
+        <p className="shrink-0 text-[14px] text-sb-ink-2">
+          <span className="font-semibold text-sb-ink tabular">{contributedCount}</span> of <span className="tabular">{totalMembers}</span> paid
+        </p>
+      </div>
+      <SegmentMeter className="mt-4" filled={contributedCount} total={totalMembers} label={`${contributedCount} of ${totalMembers} members paid`} />
+
+      {entries.length === 0 ? (
+        <p className="mt-5 text-[14px] text-sb-ink-2">No contributions recorded for this cycle yet.</p>
+      ) : (
+        <div className="mt-6 space-y-6">
+          <MemberGroup title="Still to pay" note={overdue.length ? `${overdue.length} overdue` : undefined} entries={unpaid} progress={progress} />
+          <MemberGroup title="Paid" entries={paid} progress={progress} />
+        </div>
+      )}
+      {entries.length > 0 && <p className="mt-5 text-[13px] text-sb-ink-2">Under each member: contributions paid so far, out of their full schedule.</p>}
+    </section>
   );
 }
