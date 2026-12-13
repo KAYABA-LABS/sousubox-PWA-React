@@ -62,15 +62,16 @@ export function AppShell({ children, rail }: AppShellProps) {
         {/* Soft green glow in the top-right corner, as in the design */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 right-0 h-[420px] w-[620px] bg-[radial-gradient(closest-side,var(--sb-tint),transparent)] opacity-70"
+          className="pointer-events-none absolute top-0 right-0 h-[420px] w-[620px] max-w-full bg-[radial-gradient(closest-side,var(--sb-tint),transparent)] opacity-70"
         />
-        <div className="relative flex">
+        <div className="relative w-full min-w-0 lg:flex">
           <Sidebar />
-          <div className="min-w-0 flex-1 px-4 pt-5 pb-28 sm:px-6 lg:px-9 lg:pt-7 lg:pb-12">
+          <div className="w-full min-w-0 px-4 pt-5 pb-28 sm:px-6 lg:w-auto lg:flex-1 lg:px-9 lg:pt-7 lg:pb-12">
             <TopBar />
             <div
               className={cn(
-                "mt-6 grid gap-6 lg:mt-5",
+                // An explicit minmax(0,1fr) track: an implicit auto track can grow to its widest unbreakable child on phones.
+                "mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:mt-5",
                 rail && "xl:grid-cols-[minmax(0,1fr)_346px] xl:gap-7"
               )}
             >

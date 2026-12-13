@@ -2,25 +2,24 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Moon, ShieldCheck, Sparkles, Sun } from "lucide-react";
+import { ArrowUpRight, Moon, ShieldCheck, Sun } from "lucide-react";
 import { useTheme } from "@/context/ThemeContext";
-import { LinkButton } from "@/components/ds";
 import { cn } from "@/lib/utils";
 import { NAV_ITEMS, activeNavId } from "./nav";
 
 /** Sousubox wordmark: green "S" tile, name and tagline. */
 export function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
-    <Link href="/dashboard" className="flex items-center gap-3.5 rounded-xl focus-visible:outline-2 focus-visible:outline-sb-brand-500">
+    <Link href="/dashboard" className="flex items-center gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sb-brand-500">
       <span
         aria-hidden="true"
-        className="flex size-11 items-center justify-center rounded-[14px] bg-gradient-to-br from-sb-brand-600 to-sb-brand-800 text-[22px] font-bold text-white shadow-sb-card lg:size-[52px] lg:text-[26px]"
+        className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-sb-brand-800 text-[22px] font-bold text-white"
       >
         S
       </span>
       <span className="flex flex-col">
-        <span className="text-[19px] leading-tight font-bold tracking-[-0.02em] text-sb-ink lg:text-[21px]">sousubox</span>
-        {!compact && <span className="text-[13px] text-sb-ink-2">Save together</span>}
+        <span className="text-[19px] leading-tight font-bold tracking-[-0.02em] text-sb-ink">sousubox</span>
+        {!compact && <span className="mt-0.5 text-[12px] text-sb-ink-2">Save together</span>}
       </span>
     </Link>
   );
@@ -61,20 +60,19 @@ function ThemeSwitch() {
 /** "Protected & trusted" reassurance card pinned above the theme switch. */
 function TrustCard() {
   return (
-    <div className="relative overflow-hidden rounded-sb-card bg-sb-hero p-4 text-white lg:min-h-[184px]">
-      <div className="flex items-start justify-between">
-        <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-lg bg-white/10 text-sb-brand-300">
-          <ShieldCheck className="size-[18px]" strokeWidth={1.75} />
+    <div className="overflow-hidden rounded-sb-card border border-sb-line bg-sb-tint">
+      <div className="flex items-start gap-3 p-4">
+        <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sb-surface text-sb-brand-600">
+          <ShieldCheck className="size-5" strokeWidth={1.75} />
         </span>
-        <Sparkles aria-hidden="true" className="size-4 text-sb-gold" strokeWidth={1.75} />
+        <div className="min-w-0 pt-0.5">
+          <p className="text-[14px] leading-snug font-semibold text-sb-ink">Save with confidence</p>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-sb-ink-2">Learn how saving together works.</p>
+        </div>
       </div>
-      <p className="mt-3 text-[12px] font-semibold leading-4">Protected &amp; trusted</p>
-      <p className="mt-2 text-[10px] leading-[1.3] text-white/75">
-        Every contribution is held safely and every pool rule is visible to members.
-      </p>
-      <LinkButton href="/learn-more" variant="ghostOnHero" size="sm" trailingArrow className="mt-3 h-8 px-3 text-[10px]">
-        Learn more
-      </LinkButton>
+      <Link href="/learn-more" className="flex min-h-11 items-center justify-between gap-3 border-t border-sb-line bg-sb-surface/60 px-4 text-[13px] font-semibold text-sb-brand-700 transition-colors hover:bg-sb-surface focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-sb-brand-500 dark:text-sb-brand-400">
+        Learn more <ArrowUpRight aria-hidden="true" className="size-4" />
+      </Link>
     </div>
   );
 }
@@ -83,10 +81,11 @@ function TrustCard() {
 export function Sidebar() {
   const active = activeNavId(usePathname());
   return (
-    <aside className="sticky top-0 hidden h-dvh w-[272px] shrink-0 flex-col overflow-y-auto border-r border-sb-line px-7 pt-8 pb-7 lg:flex">
+    <aside className="sticky top-0 hidden h-dvh w-[272px] shrink-0 flex-col overflow-y-auto border-r border-sb-line bg-sb-surface/50 px-5 pt-7 pb-5 lg:flex">
       <BrandMark />
-      <nav aria-label="Main" className="mt-9">
-        <ul className="flex flex-col gap-1.5">
+      <nav aria-label="Main" className="mt-10">
+        <p aria-hidden="true" className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-sb-ink-2">Menu</p>
+        <ul className="flex flex-col gap-1">
           {NAV_ITEMS.map(({ id, label, href, icon: Icon }) => {
             const isActive = active === id;
             return (
@@ -95,14 +94,14 @@ export function Sidebar() {
                   href={href}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "flex h-14 items-center gap-4 rounded-2xl px-5 text-[16px] font-medium transition-colors",
+                    "flex h-12 items-center gap-3.5 rounded-xl px-3 text-[15px] font-medium transition-colors",
                     "focus-visible:outline-2 focus-visible:outline-sb-brand-500",
-                    isActive ? "bg-sb-tint text-sb-ink" : "text-sb-ink hover:bg-sb-surface-2"
+                    isActive ? "bg-sb-tint font-semibold text-sb-brand-700 dark:text-sb-brand-400" : "text-sb-ink-2 hover:bg-sb-surface-2 hover:text-sb-ink"
                   )}
                 >
                   <Icon
                     aria-hidden="true"
-                    className={cn("size-[22px]", isActive ? "text-sb-brand-600" : "text-sb-ink")}
+                    className={cn("size-5", isActive ? "text-sb-brand-600" : "text-sb-ink-2")}
                     strokeWidth={1.6}
                   />
                   {label}
@@ -112,7 +111,7 @@ export function Sidebar() {
           })}
         </ul>
       </nav>
-      <div className="mt-auto flex flex-col gap-5 pt-6">
+      <div className="mt-auto flex flex-col gap-4 pt-8">
         <TrustCard />
         <ThemeSwitch />
       </div>

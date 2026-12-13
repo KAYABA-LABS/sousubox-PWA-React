@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { useClerk } from "@clerk/nextjs";
+import { useClerk } from "@/lib/session";
 import { ChevronDown, LogOut, Search, Settings, UserRound } from "lucide-react";
 import {
   DropdownMenu,
