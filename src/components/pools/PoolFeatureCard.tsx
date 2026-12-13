@@ -1,64 +1,52 @@
-import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Crown, UsersRound } from "lucide-react";
 import { Badge } from "@/components/ds";
 import type { DiscoverPool } from "@/lib/api";
-import { formatCompactGHS, humanizeEnum } from "@/lib/format";
-import { cn } from "@/lib/utils";
-
-type Emblem = "photo" | "crown" | "people";
-
-/** Circular emblem on the left of a featured pool card. */
-function PoolEmblem({ emblem }: { emblem: Emblem }) {
-  return (
-    <span aria-hidden="true" className="flex size-[88px] shrink-0 items-center justify-center rounded-full bg-sb-tint p-1.5">
-      {emblem === "photo" ? (
-        <Image src="/images/circle-group.png" alt="" width={76} height={76} className="size-[76px] rounded-full border-[3px] border-white object-cover" />
-      ) : (
-        <span
-          className={cn(
-            "flex size-[76px] items-center justify-center rounded-full border-[3px] border-white",
-            emblem === "crown" ? "bg-sb-brand-950 text-sb-gold" : "bg-sb-tint-2 text-sb-brand-600"
-          )}
-        >
-          {emblem === "crown" ? <Crown className="size-8" strokeWidth={1.75} /> : <UsersRound className="size-8" strokeWidth={1.6} />}
-        </span>
-      )}
-    </span>
-  );
-}
+import { formatGHS, humanizeEnum } from "@/lib/format";
+import { perPeriod, shortPoolName } from "@/lib/pool-format";
+import { SegmentMeter } from "./SegmentMeter";
 
 interface PoolFeatureCardProps {
   pool: DiscoverPool;
-  emblem: Emblem;
   /** When set, the card opens the pool in place instead of linking to Pools. */
   onSelect?: (pool: DiscoverPool) => void;
 }
 
-/** Large tappable card for a joinable pool ("Popular Pools", "Popular to join"). */
-export function PoolFeatureCard({ pool, emblem, onSelect }: PoolFeatureCardProps) {
+const cardClass =
+  "group flex h-full w-full min-w-0 flex-col justify-between gap-6 rounded-sb-card border border-sb-line bg-sb-surface p-5 text-left shadow-sb-card transition-[box-shadow,border-color] hover:border-sb-brand-500 hover:shadow-sb-pop focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sb-brand-500 sm:p-6";
+
+/** Tappable card for a joinable pool ("Popular Pools", "Open pools"): what it costs per day, seats left and the payout. */
+export function PoolFeatureCard({ pool, onSelect }: PoolFeatureCardProps) {
   const name = pool.template?.name ?? "Savings pool";
-  const perCycle = `${formatCompactGHS(pool.contributionAmount)} ${humanizeEnum(pool.frequency).toLowerCase()}`;
-  const open = pool.spotsRemaining > 0;
-  const cardClass =
-    "group flex w-full items-center gap-5 rounded-sb-card border border-sb-line bg-sb-wash p-4 pr-5 text-left shadow-sb-card transition-shadow hover:shadow-sb-pop focus-visible:outline-2 focus-visible:outline-sb-brand-500";
+  const members = pool.template?.maxMembers ?? pool.currentMemberCount + pool.spotsRemaining;
+  const full = pool.spotsRemaining <= 0;
   const body = (
     <>
-      <PoolEmblem emblem={emblem} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[17px] font-semibold text-sb-ink">{name}</span>
-        <span className="mt-1 block truncate text-[14px] text-sb-ink-2">
-          {pool.currentMemberCount} members <span aria-hidden="true">•</span> {perCycle}
+      <span className="flex flex-col items-start gap-4">
+        <span className="flex flex-wrap gap-2"><Badge tone="info" dot>{full ? "Full" : "Open to join"}</Badge><Badge tone="neutral">{humanizeEnum(pool.template?.tier)} tier</Badge></span>
+        <span className="block">
+          <span className="block text-[17px] leading-snug font-semibold text-balance text-sb-ink">{shortPoolName(name)}</span>
+          <span className="mt-1.5 block text-[15px] font-semibold text-sb-ink tabular">
+            {formatGHS(pool.contributionAmount)} {perPeriod(pool.frequency)} · {members} members
+          </span>
         </span>
-        <Badge tone={open ? "success" : "neutral"} className="mt-2.5">
-          {open ? `${pool.spotsRemaining} spots left` : "Full"}
-        </Badge>
       </span>
-      <span
-        aria-hidden="true"
-        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white text-sb-ink shadow-sb-card transition-transform group-hover:translate-x-0.5 dark:bg-sb-surface-2"
-      >
-        <ArrowRight className="size-5" strokeWidth={1.75} />
+      <span className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-t border-sb-line pt-4">
+        <span className="min-w-[120px] flex-1">
+          <span className="block text-[14px] text-sb-ink-2">
+            {full ? (
+              "Full"
+            ) : (
+              <>
+                <span className="font-semibold text-sb-ink tabular">{pool.spotsRemaining}</span> {pool.spotsRemaining === 1 ? "seat" : "seats"} left
+              </>
+            )}
+          </span>
+          <SegmentMeter className="mt-2.5" filled={pool.currentMemberCount} total={members} label={`${pool.currentMemberCount} of ${members} seats filled`} />
+        </span>
+        <span className="shrink-0 text-right">
+          <span className="block text-[12px] text-sb-ink-2">Payout</span>
+          <span className="mt-0.5 block text-[16px] font-semibold text-sb-ink tabular">{formatGHS(pool.payoutAmount)}</span>
+        </span>
       </span>
     </>
   );

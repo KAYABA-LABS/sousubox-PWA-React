@@ -34,7 +34,7 @@ function GridSkeleton() {
   return (
     <div className="grid gap-4 md:grid-cols-2">
       {[0, 1, 2, 3].map((i) => (
-        <Skeleton key={i} className="h-[136px] rounded-sb-card" />
+        <Skeleton key={i} className="h-[184px] rounded-sb-card" />
       ))}
     </div>
   );
@@ -74,7 +74,7 @@ export function PoolsScreen() {
   const mineLoading = pools.active === null || pools.joined === null;
 
   return (
-    <AppShell rail={<PoolsRail active={pools.active} />}>
+    <AppShell rail={<PoolsRail active={pools.active} upcoming={(pools.joined ?? []).length} />}>
       <PageHeading
         eyebrow="Pools"
         title="Save together, win together."
@@ -85,16 +85,18 @@ export function PoolsScreen() {
           </button>
         }
       />
-      <ChipGroup
-        label="Pool lists"
-        value={tab}
-        onChange={changeTab}
-        options={[
-          { value: "mine", label: "My pools" },
-          { value: "discover", label: "Discover" },
-        ]}
-      />
-      <GroupPoolInvitePreview onRequestSubmitted={() => setGroupPoolRefreshKey((key) => key + 1)} />
+      <div className="grid grid-cols-1 items-start gap-4 border-b border-sb-line pb-5 sm:grid-cols-[1fr_auto] sm:items-center">
+        <ChipGroup
+          label="Pool lists"
+          value={tab}
+          onChange={changeTab}
+          options={[
+            { value: "mine", label: "My pools" },
+            { value: "discover", label: "Discover" },
+          ]}
+        />
+        <GroupPoolInvitePreview onRequestSubmitted={() => setGroupPoolRefreshKey((key) => key + 1)} />
+      </div>
       {query && (
         <p className="text-[14px] text-sb-ink-2">
           Showing pools matching “{params.get("q")}”.{" "}
@@ -141,8 +143,8 @@ export function PoolsScreen() {
               </Card>
             ) : (
               <div className="grid gap-4 md:grid-cols-2">
-                {discover.slice(0, 2).map((pool, i) => (
-                  <PoolFeatureCard key={pool.id} pool={pool} emblem={i === 0 ? "people" : "crown"} onSelect={pools.openDetail} />
+                {discover.slice(0, 2).map((pool) => (
+                  <PoolFeatureCard key={pool.id} pool={pool} onSelect={pools.openDetail} />
                 ))}
               </div>
             )}
@@ -157,8 +159,8 @@ export function PoolsScreen() {
             <LoadFailed message="We couldn't load pools to join. Try again in a moment." onRetry={pools.reload} />
           ) : discover.length ? (
             <div className="grid gap-4 md:grid-cols-2">
-              {discover.map((pool, i) => (
-                <PoolFeatureCard key={pool.id} pool={pool} emblem={i % 2 ? "crown" : "people"} onSelect={pools.openDetail} />
+              {discover.map((pool) => (
+                <PoolFeatureCard key={pool.id} pool={pool} onSelect={pools.openDetail} />
               ))}
             </div>
           ) : (
