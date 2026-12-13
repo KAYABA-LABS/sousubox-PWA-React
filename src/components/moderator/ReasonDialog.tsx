@@ -66,13 +66,13 @@ export function ReasonDialog({
       <AlertDialogTrigger asChild disabled={disabled}>
         {trigger}
       </AlertDialogTrigger>
-      <AlertDialogContent className="rounded-2xl border-sb-line bg-sb-surface text-sb-ink">
+      <AlertDialogContent className="sm:max-w-lg">
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription className="text-sb-ink-2">{description}</AlertDialogDescription>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         {showReason && (
-          <label className="flex flex-col gap-2 text-[13px] font-medium text-sb-ink">
+          <label className="flex flex-col gap-2 text-[14px] font-medium text-sb-ink">
             Reason{reasonRequired ? "" : " (optional)"}
             <Textarea
               value={reason}
