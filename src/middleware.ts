@@ -10,11 +10,15 @@ const isPublicRoute = createRouteMatcher([
   "/learn-more",
   "/privacy",
   "/terms",
-  "/splash",
-  "/onboarding",
 ]);
 
+// Dev-only: skips route protection; the client uses the stand-in session in lib/session.ts.
+const devBypass =
+  process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_BYPASS === "true";
+
 const withClerkAuth = clerkMiddleware(async (auth, request) => {
+  if (devBypass) return;
+
   // Didit redirects back here cross-site after KYC. Clerk can't reliably
   // read the session server-side on that hop, so let the client-side
   // Clerk session handle auth for this landing (see /kyc page guard).
