@@ -1,34 +1,19 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/session";
 import { toast } from "sonner";
-import {
-  Bell,
-  CheckCheck,
-  Clock,
-  ExternalLink,
-  LoaderCircle,
-  RefreshCw,
-  ShieldAlert,
-  Wallet,
-} from "lucide-react";
+import { CheckCheck, LoaderCircle } from "lucide-react";
 import { MobileNav } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
+import { InboxEmpty, InboxError, InboxSkeleton, NotificationList } from "@/components/notifications/InboxItems";
 import {
   notificationsApi,
   type NotificationCategory,
   type NotificationItem,
 } from "@/lib/notifications";
-import {
-  categoryLabel,
-  formatTimeAgo,
-  notificationHref,
-  notificationTone,
-  TONE_STYLES,
-} from "@/lib/notification-presentation";
+import { notificationHref } from "@/lib/notification-presentation";
 
 type CategoryFilter = "ALL" | NotificationCategory;
 type StatusFilter = "all" | "unread" | "read";
@@ -46,6 +31,7 @@ const CATEGORY_FILTERS: Array<{ value: CategoryFilter; label: string }> = [
   { value: "SOCIAL", label: "Social" },
 ];
 
+/** Inbox: every notification, filterable by category and read state, with mark-as-read. */
 export default function InboxPage() {
   const router = useRouter();
   const { userId, isLoaded } = useAuth();
@@ -196,21 +182,15 @@ export default function InboxPage() {
     }
   };
 
-  const selectedCategory = CATEGORY_FILTERS.find((option) => option.value === category)?.label ?? "All";
-
   return (
     <div className="min-h-dvh bg-sb-canvas pb-28 lg:pb-8">
-      <main id="main-content" className="mx-auto w-full max-w-4xl px-4 pt-6 sm:px-6 lg:px-8">
-        <motion.header
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-5"
-        >
+      <main id="main-content" className="mx-auto w-full max-w-3xl px-4 pt-6 sm:px-6 lg:px-8 lg:pt-10">
+        <header className="mb-6">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-bold text-sb-ink">Inbox</h1>
-              <p className="mt-1 text-sm text-sb-ink-2" aria-live="polite">
-                {unreadCount} unread {unreadCount === 1 ? "notification" : "notifications"}
+              <h1 className="text-[28px] leading-tight font-bold tracking-[-0.02em] text-sb-ink">Inbox</h1>
+              <p className="mt-1 text-[14px] text-sb-ink-2" aria-live="polite">
+                {loading ? "Checking for updates…" : unreadCount === 0 ? "Nothing unread" : `${unreadCount} unread`}
               </p>
             </div>
             <Button
@@ -218,15 +198,15 @@ export default function InboxPage() {
               variant="outline"
               onClick={handleMarkAllRead}
               disabled={unreadCount === 0 || actionPending || loading}
-              className="size-11 shrink-0 rounded-xl border-sb-line bg-sb-surface px-0 text-sb-ink hover:bg-sb-surface-2"
-              aria-label="Mark all notifications as read"
+              className="h-11 shrink-0 gap-2 rounded-full border-sb-line-strong bg-sb-surface px-4 text-[14px] font-semibold text-sb-ink hover:bg-sb-surface-2"
             >
-              {actionPending ? <LoaderCircle className="size-5 animate-spin" /> : <CheckCheck aria-hidden="true" className="size-5" />}
+              {actionPending ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : <CheckCheck aria-hidden="true" className="size-4" />}
+              <span className="max-sm:sr-only">Mark all as read</span>
             </Button>
           </div>
 
-          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide" role="group" aria-label="Filter by category">
+          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-hide sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" role="group" aria-label="Filter by category">
               {CATEGORY_FILTERS.map((option) => {
                 const active = category === option.value;
                 return (
@@ -235,7 +215,7 @@ export default function InboxPage() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setCategory(option.value)}
-                    className={`min-h-10 shrink-0 rounded-full px-4 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sb-brand-500 ${active ? "bg-sb-brand-800 text-white" : "bg-sb-surface text-sb-ink-2 hover:bg-sb-surface-2"}`}
+                    className={`h-11 shrink-0 rounded-full px-4 text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sb-brand-500 ${active ? "bg-sb-brand-900 text-white dark:bg-sb-brand-700" : "border border-sb-line-strong bg-sb-surface text-sb-ink-2 hover:text-sb-ink"}`}
                   >
                     {option.label}
                   </button>
@@ -247,103 +227,24 @@ export default function InboxPage() {
               id="inbox-status"
               value={status}
               onChange={(event) => setStatus(event.target.value as StatusFilter)}
-              className="h-10 w-full rounded-xl border border-sb-line bg-sb-surface px-3 text-sm text-sb-ink sm:w-auto"
+              className="h-11 w-full shrink-0 rounded-full border border-sb-line-strong bg-sb-surface px-4 text-[14px] text-sb-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sb-brand-500 sm:w-auto"
             >
-              <option value="all">All statuses</option>
+              <option value="all">All</option>
               <option value="unread">Unread</option>
               <option value="read">Read</option>
             </select>
           </div>
-          <p className="mt-2 text-xs text-sb-ink-2">
-            {selectedCategory} · {status === "all" ? "All statuses" : status === "unread" ? "Unread only" : "Read only"}
-          </p>
-        </motion.header>
+        </header>
 
         <section aria-label="Notifications" aria-busy={loading || loadingMore}>
           {loading ? (
-            <div className="flex flex-col items-center justify-center py-20" role="status">
-              <LoaderCircle className="size-8 animate-spin text-sb-brand-600" aria-hidden="true" />
-              <p className="mt-3 text-sm text-sb-ink-2">Loading notifications…</p>
-            </div>
+            <InboxSkeleton />
           ) : error ? (
-            <div className="rounded-2xl border border-sb-line bg-sb-surface px-5 py-8 text-center">
-              <ShieldAlert className="mx-auto size-8 text-sb-ink-2" aria-hidden="true" />
-              <h2 className="mt-3 text-base font-semibold text-sb-ink">Notifications couldn’t load</h2>
-              <p className="mx-auto mt-1 max-w-md text-sm text-sb-ink-2">{error}</p>
-              <Button type="button" variant="outline" onClick={() => void loadNotifications()} className="mt-4 gap-2">
-                <RefreshCw aria-hidden="true" className="size-4" /> Try again
-              </Button>
-            </div>
+            <InboxError onRetry={() => void loadNotifications()} />
           ) : notifications.length === 0 ? (
-            <div className="rounded-2xl border border-sb-line bg-sb-surface px-5 py-14 text-center">
-              <Bell className="mx-auto size-9 text-sb-ink-2" strokeWidth={1.5} aria-hidden="true" />
-              <h2 className="mt-3 text-base font-semibold text-sb-ink">
-                {status === "unread" ? "You’re all caught up" : "No notifications yet"}
-              </h2>
-              <p className="mt-1 text-sm text-sb-ink-2">
-                {status === "unread" ? "New updates will appear here." : "Updates about your account and pools will appear here."}
-              </p>
-            </div>
+            <InboxEmpty unreadOnly={status === "unread"} />
           ) : (
-            <div className="space-y-3">
-              {notifications.map((notification, index) => {
-                const tone = TONE_STYLES[notificationTone(notification.priority)];
-                const ToneIcon = tone.icon;
-                const showWallet = tone === TONE_STYLES.normal && (notification.category === "TRANSACTION" || notification.category === "PAYOUT");
-                return (
-                  <motion.article
-                    key={notification.id}
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: Math.min(index, 6) * 0.04 }}
-                    className={`relative overflow-hidden rounded-2xl border bg-sb-surface p-4 sm:p-5 ${notification.isRead ? "border-sb-line" : "border-sb-brand-600/30"}`}
-                  >
-                    {!notification.isRead && <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${tone.bar}`} />}
-                    <div className="flex items-start gap-3.5 pl-1">
-                      <div className={`mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl ${tone.iconWrap}`}>
-                        {showWallet ? <Wallet aria-hidden="true" className="size-5" /> : <ToneIcon aria-hidden="true" className="size-5" />}
-                      </div>
-                      <div className="min-w-0 flex-1 pr-1">
-                        <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className={`text-[10px] font-bold uppercase tracking-wider ${tone.text}`}>
-                            {`${tone.label} · ${categoryLabel(notification.category)}`}
-                          </span>
-                          <span aria-hidden="true" className="text-sb-ink-3">·</span>
-                          <time dateTime={notification.createdAt} className="inline-flex items-center gap-1 text-xs text-sb-ink-2">
-                            <Clock aria-hidden="true" className="size-3" /> {formatTimeAgo(notification.createdAt)}
-                          </time>
-                          {!notification.isRead && <span className="rounded-full bg-sb-tint px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sb-brand-700 dark:bg-sb-brand-500/10 dark:text-sb-brand-300">New</span>}
-                        </div>
-                        <h2 className="text-sm font-semibold text-sb-ink">{notification.title}</h2>
-                        <p className="mt-1 text-sm leading-relaxed text-sb-ink-2">{notification.message}</p>
-                        {notification.action && (
-                          <Button
-                            type="button"
-                            variant="link"
-                            onClick={() => void openNotification(notification)}
-                            className="mt-2 h-auto min-h-10 gap-1 px-0 py-1 text-sm text-sb-brand-700 dark:text-sb-brand-300"
-                          >
-                            {notification.action.label}
-                            <ExternalLink aria-hidden="true" className="size-3.5" />
-                          </Button>
-                        )}
-                      </div>
-                      {!notification.isRead && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={() => void markRead(notification)}
-                          aria-label={`Mark “${notification.title}” as read`}
-                          className="min-h-10 shrink-0 px-2 text-xs text-sb-ink-2"
-                        >
-                          Mark read
-                        </Button>
-                      )}
-                    </div>
-                  </motion.article>
-                );
-              })}
-            </div>
+            <NotificationList items={notifications} onOpen={(item) => void openNotification(item)} onMarkRead={(item) => void markRead(item)} />
           )}
 
           {!loading && !error && hasMore && (
@@ -353,7 +254,7 @@ export default function InboxPage() {
                 variant="outline"
                 onClick={() => nextCursor && void loadNotifications(nextCursor, true)}
                 disabled={loadingMore || !nextCursor}
-                className="min-h-11 min-w-40 gap-2"
+                className="min-h-11 min-w-40 gap-2 rounded-full"
               >
                 {loadingMore ? <><LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> Loading…</> : "Load more"}
               </Button>

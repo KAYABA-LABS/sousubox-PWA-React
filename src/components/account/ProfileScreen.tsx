@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useClerk } from "@clerk/nextjs";
+import { useClerk } from "@/lib/session";
 import { CheckCircle2, Circle, Crown, LifeBuoy, Pencil, ShieldCheck, UserRound, Users, Wallet } from "lucide-react";
 import { Badge, Card, CardHeader, HeroCard, InitialsAvatar, LinkButton, ListRow, Skeleton } from "@/components/ds";
 import { AppShell } from "@/components/shell/AppShell";

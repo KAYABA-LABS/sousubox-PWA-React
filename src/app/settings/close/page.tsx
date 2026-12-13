@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, AlertTriangle, Loader2 } from "lucide-react";
-import { useClerk } from "@clerk/nextjs";
+import { useClerk } from "@/lib/session";
 
 export default function CloseAccount() {
   const router = useRouter();

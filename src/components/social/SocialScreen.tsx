@@ -1,46 +1,48 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, RefreshCw, ShieldCheck, UserCheck, UserPlus, UsersRound } from "lucide-react";
+import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { getFollowers, getFollowing, getSuggestedUsers, getTrustCircle, followUser, unfollowUser, type SocialPagination, type SocialUser } from "@/services/socialService";
 import { ApiError } from "@/lib/api";
 import { initialsOf } from "@/lib/format";
-import { Button, Card, CardHeader, EmptyNote, InitialsAvatar, PageHeading, Skeleton } from "@/components/ds";
+import { Button, Card, EmptyNote, InitialsAvatar, PageHeading, Skeleton } from "@/components/ds";
 
 type SocialTab = "suggestions" | "followers" | "following" | "trust";
 const TABS: { id: SocialTab; label: string; description: string }[] = [
-  { id: "suggestions", label: "Suggestions", description: "People you share an active savings circle with." },
+  { id: "suggestions", label: "Suggestions", description: "People you share an active savings circle with. Follows can take a moment to show." },
   { id: "followers", label: "Followers", description: "People who follow your profile." },
   { id: "following", label: "Following", description: "People you follow." },
   { id: "trust", label: "Trust circle", description: "People you follow who also follow you." },
 ];
 const PAGE_SIZE = 20;
 
+/** Full name, else username, else a generic member label. */
 function displayName(user: SocialUser) {
   const name = [user.firstName, user.lastName].filter(Boolean).join(" ").trim();
   return name || user.username || "Sousubox member";
 }
 
+/** One person: initials, name, handle and trust score, with follow or unfollow when the list allows it. */
 function PersonRow({ user, action, pending, disabled, onAction }: { user: SocialUser; action?: "follow" | "unfollow"; pending: boolean; disabled: boolean; onAction: () => void }) {
   const fullName = displayName(user);
   return (
-    <li className="flex min-w-0 items-center gap-3 border-b border-sb-line py-4 last:border-b-0">
+    <li className="flex min-h-16 min-w-0 items-center gap-3 py-2">
       <InitialsAvatar initials={initialsOf(user.firstName, user.lastName) || fullName.slice(0, 1).toUpperCase()} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-[15px] font-semibold text-sb-ink">{fullName}</p>
         <p className="truncate text-[13px] text-sb-ink-2">
           {user.username ? `@${user.username}` : user.tier ? user.tier.replaceAll("_", " ").toLowerCase() : "Sousubox member"}
-          {user.stats?.trustScore != null ? ` · Trust score ${user.stats.trustScore}` : ""}
+          {user.stats?.trustScore != null && <> · Trust score <span className="tabular">{user.stats.trustScore}</span></>}
         </p>
       </div>
       {action && (
         <Button
           variant={action === "follow" ? "outline" : "dangerOutline"}
           size="sm"
+          className="h-11 min-w-24 sm:h-10"
           disabled={disabled}
           onClick={onAction}
-          icon={action === "follow" ? UserPlus : UserCheck}
           aria-label={`${action === "follow" ? "Follow" : "Unfollow"} ${fullName}`}
         >
           {pending ? "Saving…" : action === "follow" ? "Follow" : "Unfollow"}
@@ -50,6 +52,7 @@ function PersonRow({ user, action, pending, disabled, onAction }: { user: Social
   );
 }
 
+/** Community screen: suggestions, followers, following and the trust circle, one list at a time. */
 export function SocialScreen() {
   const { dbUserId, isLoaded } = useCurrentUser();
   const [tab, setTab] = useState<SocialTab>("suggestions");
@@ -139,44 +142,36 @@ export function SocialScreen() {
         <Card tone="warm"><p className="text-sm text-sb-ink-2">We couldn’t resolve your Sousubox account. Sign in again to view your community.</p></Card>
       ) : (
         <>
-          <Card>
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-3">
-                <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-sb-tint text-sb-brand-700"><UsersRound className="size-5" /></span>
-                <div>
-                  <h2 className="text-[16px] font-semibold text-sb-ink">A community built on shared circles</h2>
-                  <p className="mt-1 text-[14px] text-sb-ink-2">Suggestions come from people in your active pools. Follow and unfollow take effect once confirmed, so it may take a moment.</p>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2" role="tablist" aria-label="Community lists">
-                {TABS.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === item.id}
-                    onClick={() => changeTab(item.id)}
-                    className={`min-h-10 rounded-full border px-3 text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-sb-brand-600 ${tab === item.id ? "border-sb-brand-600 bg-sb-brand-600 text-white" : "border-sb-line bg-sb-surface text-sb-ink-2 hover:bg-sb-surface-2"}`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </Card>
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 scrollbar-hide sm:mx-0 sm:flex-wrap sm:px-0" role="tablist" aria-label="Community lists">
+            {TABS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === item.id}
+                onClick={() => changeTab(item.id)}
+                className={`h-11 shrink-0 rounded-full px-4 text-[14px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sb-brand-500 ${tab === item.id ? "bg-sb-brand-900 text-white dark:bg-sb-brand-700" : "border border-sb-line-strong bg-sb-surface text-sb-ink-2 hover:text-sb-ink"}`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
 
           <Card>
-            <CardHeader icon={tab === "trust" ? ShieldCheck : UsersRound} title={activeTab.label} action={
-              <button type="button" onClick={() => setReloadKey((current) => current + 1)} disabled={isLoading} className="inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-[13px] font-semibold text-sb-brand-700 hover:bg-sb-tint disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-sb-brand-600">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <h2 className="text-sb-section font-semibold text-sb-ink">{activeTab.label}</h2>
+                <p className="mt-1 text-[14px] text-pretty text-sb-ink-2">{activeTab.description}</p>
+              </div>
+              <button type="button" onClick={() => setReloadKey((current) => current + 1)} disabled={isLoading} className="-mt-2 -mr-2 inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-3 text-[14px] font-semibold text-sb-brand-700 transition-colors hover:bg-sb-tint focus-visible:outline-2 focus-visible:outline-sb-brand-500 disabled:opacity-50 dark:text-sb-brand-400">
                 <RefreshCw aria-hidden="true" className={`size-4 ${isLoading ? "animate-spin" : ""}`} /> Refresh
               </button>
-            } />
-            <p className="mt-1 text-[14px] text-sb-ink-2">{activeTab.description}</p>
+            </div>
             {actionError && <p role="alert" className="mt-4 rounded-xl border border-sb-danger/20 bg-sb-danger-tint px-4 py-3 text-[14px] text-sb-danger">{actionError}</p>}
             {notice && <p role="status" className="mt-4 rounded-xl border border-sb-brand-600/15 bg-sb-tint px-4 py-3 text-[14px] text-sb-brand-700">{notice}</p>}
             {isLoading ? (
-              <ul aria-label={`Loading ${activeTab.label.toLowerCase()}`} aria-busy="true" className="mt-3 divide-y divide-sb-line">
-                {[0, 1, 2].map((item) => <li key={item} className="flex items-center gap-3 py-4"><Skeleton className="size-11 rounded-full" /><Skeleton className="h-10 flex-1" /></li>)}
+              <ul aria-label={`Loading ${activeTab.label.toLowerCase()}`} aria-busy="true" className="mt-4 grid gap-x-10 lg:grid-cols-2">
+                {[0, 1, 2, 3].map((item) => <li key={item} className="flex min-h-16 items-center gap-3 py-2"><Skeleton className="size-10 rounded-full" /><Skeleton className="h-9 flex-1" /></li>)}
               </ul>
             ) : error ? (
               <div className="mt-4 rounded-xl border border-sb-danger/20 bg-sb-danger-tint p-4" role="alert">
@@ -186,7 +181,7 @@ export function SocialScreen() {
             ) : users.length === 0 ? (
               <EmptyNote>{tab === "suggestions" ? "No suggestions yet. People from your active pools will appear here." : tab === "trust" ? "Your trust circle will appear when you and another person follow each other." : `No ${tab} to show yet.`}</EmptyNote>
             ) : (
-              <ul className="mt-3">
+              <ul className="mt-4 grid gap-x-10 lg:grid-cols-2">
                 {users.map((user) => (
                   <PersonRow
                     key={user.id}
@@ -200,11 +195,11 @@ export function SocialScreen() {
               </ul>
             )}
             {canPaginate && !isLoading && !error && (
-              <div className="mt-2 flex items-center justify-between border-t border-sb-line pt-3">
-                <p className="text-[13px] text-sb-ink-3">{pageRange}</p>
+              <div className="mt-4 flex items-center justify-between border-t border-sb-line pt-4">
+                <p className="text-[13px] text-sb-ink-2 tabular">{pageRange}</p>
                 <div className="flex gap-2">
-                  <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))} aria-label="Previous page"><ChevronLeft aria-hidden="true" /></Button>
-                  <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage((current) => current + 1)} aria-label="Next page"><ChevronRight aria-hidden="true" /></Button>
+                  <Button size="sm" variant="outline" className="size-11 px-0" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))} aria-label="Previous page"><ChevronLeft aria-hidden="true" /></Button>
+                  <Button size="sm" variant="outline" className="size-11 px-0" disabled={page >= totalPages} onClick={() => setPage((current) => current + 1)} aria-label="Next page"><ChevronRight aria-hidden="true" /></Button>
                 </div>
               </div>
             )}
