@@ -1,161 +1,193 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
-import { Lock, Send } from "lucide-react";
-import { toast } from "sonner";
+import { useParams } from "next/navigation";
+import { AlertCircle, LoaderCircle, RefreshCw, Send } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { useDatabaseUserId } from "@/hooks/use-database-user-id";
-import { useRefetchOnFocus, useVisiblePolling } from "@/hooks/use-refetch";
-import { useSupportService } from "@/services/supportService";
-import { resolveGroupPoolError } from "@/lib/groupPoolErrors";
-import { formatDateTime } from "@/lib/pool-format";
-import { cn } from "@/lib/utils";
-import { categoryLabel, MESSAGE_MAX, supportNewTicketHref, TICKET_STATUS } from "@/lib/support";
-import type { SupportTicketWithMessages } from "@/lib/api";
-import {
-  GPCard,
-  GPChip,
-  GPFullPageLoader,
-  GPFullPageMessage,
-  GPPageHeader,
-  GPPrimaryButton,
-  GPSecondaryButton,
-} from "@/components/group-pools/ui";
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { SupportPageHeader } from "@/components/support/SupportPageHeader";
+import { supportService, SUPPORT_MESSAGE_MAX, type SupportTicket } from "@/services/supportService";
+import { getApiUserId } from "@/lib/api";
 
-type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; ticket: SupportTicketWithMessages };
+const STATUS_STYLE: Record<string, string> = {
+  OPEN: "border-sb-tint-2 bg-sb-tint text-sb-brand-800",
+  AWAITING_USER: "border-sb-amber-tint bg-sb-amber-tint text-sb-amber",
+  RESOLVED: "border-sb-line bg-sb-surface-2 text-sb-ink-2",
+  CLOSED: "border-sb-line bg-sb-surface-2 text-sb-ink-2",
+};
+
+function formatTimestamp(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Date unavailable"
+    : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+function humanize(value: string) {
+  return value.toLowerCase().replaceAll("_", " ").replace(/^./, (character) => character.toUpperCase());
+}
 
 export default function SupportTicketPage() {
-  const router = useRouter();
-  const ticketId = useParams().ticketId as string;
-  const { userId, ready } = useDatabaseUserId();
-  const service = useSupportService();
-  const [state, setState] = useState<State>({ kind: "loading" });
-  const [reply, setReply] = useState("");
-  const [sending, setSending] = useState(false);
-  const [replyError, setReplyError] = useState<string | null>(null);
+  const params = useParams<{ ticketId: string }>();
+  const ticketId = Array.isArray(params.ticketId) ? params.ticketId[0] : params.ticketId;
+  const { dbUserId, isLoaded } = useCurrentUser();
+  const databaseUserId = getApiUserId(dbUserId);
+  const [ticket, setTicket] = useState<SupportTicket | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
+  const [sendError, setSendError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [reload, setReload] = useState(0);
 
-  const reload = useCallback(() => {
-    if (!ready) return;
-    service.getTicket(userId, ticketId).then(
-      (ticket) => setState({ kind: "ready", ticket }),
-      (err) => setState((prev) => (prev.kind === "ready" ? prev : { kind: "error", message: resolveGroupPoolError(err).message }))
-    );
-  }, [ready, service, userId, ticketId]);
+  const loadTicket = useCallback(async (signal: AbortSignal) => {
+    if (!databaseUserId || !ticketId) {
+      setError("Your account ID is not available. Sign in again to view this support request.");
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      setTicket(await supportService.getTicket(databaseUserId, ticketId, signal));
+    } catch (requestError) {
+      if (!signal.aborted) setError(requestError instanceof Error ? requestError.message : "Could not load this support request.");
+    } finally {
+      if (!signal.aborted) setLoading(false);
+    }
+  }, [databaseUserId, ticketId]);
 
   useEffect(() => {
-    reload();
-  }, [reload]);
-  useRefetchOnFocus(reload, ready);
-  // While waiting on support, pick up their reply without a manual refresh.
-  useVisiblePolling(reload, ready && state.kind === "ready" && state.ticket.status === "OPEN", 60_000);
+    if (!isLoaded) return;
+    const controller = new AbortController();
+    void loadTicket(controller.signal);
+    return () => controller.abort();
+  }, [isLoaded, loadTicket, reload]);
 
-  if (state.kind === "loading") return <GPFullPageLoader />;
-  if (state.kind === "error") {
-    return (
-      <GPFullPageMessage
-        title="Ticket not found"
-        message={state.message}
-        actionLabel="Back to support"
-        onAction={() => router.push("/support")}
-      />
-    );
+  const trimmedMessage = message.trim();
+  const messageLength = trimmedMessage.length;
+  const canReply = ticket?.status !== "CLOSED";
+
+  async function handleSend(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    setSendError(null);
+    if (!trimmedMessage) {
+      setSendError("Enter a message before sending.");
+      return;
+    }
+    if (messageLength > SUPPORT_MESSAGE_MAX) {
+      setSendError(`Message must be ${SUPPORT_MESSAGE_MAX} characters or fewer.`);
+      return;
+    }
+    if (!databaseUserId || !ticketId) {
+      setSendError("Your account ID is not available. Sign in again before sending a reply.");
+      return;
+    }
+    if (!canReply) {
+      setSendError("This ticket is closed. Open a new support request to continue.");
+      return;
+    }
+
+    setPending(true);
+    try {
+      const postedMessage = await supportService.sendMessage(databaseUserId, ticketId, trimmedMessage);
+      if (ticket) setTicket({ ...ticket, messages: [...(ticket.messages ?? []), postedMessage], status: "OPEN", lastMessageAt: postedMessage.createdAt });
+      setMessage("");
+    } catch (requestError) {
+      setSendError(requestError instanceof Error ? requestError.message : "Could not send your reply.");
+    } finally {
+      setPending(false);
+    }
   }
 
-  const { ticket } = state;
-  const status = TICKET_STATUS[ticket.status] ?? { label: ticket.status, tone: "gray" as const, hint: "" };
-  const closed = ticket.status === "CLOSED";
-
-  const send = async () => {
-    const message = reply.trim();
-    if (!message) return;
-    setSending(true);
-    setReplyError(null);
-    try {
-      await service.reply(userId, ticket.id, message);
-      setReply("");
-      reload();
-    } catch (err) {
-      const error = resolveGroupPoolError(err);
-      if (error.treatment === "inline") setReplyError(error.message);
-      else toast.error(error.message);
-      if (error.refetch) reload();
-    }
-    setSending(false);
-  };
-
   return (
-    <main id="main-content" role="main" className="min-h-screen bg-[#FBF6EF] dark:bg-[#0C0F14] flex flex-col pb-24 font-sans">
-      <GPPageHeader
-        eyebrow={categoryLabel(ticket.category)}
-        title={ticket.subject}
-        onBack={() => router.push("/support")}
-        right={<GPChip tone={status.tone}>{status.label}</GPChip>}
+    <main id="main-content" className="mx-auto w-full max-w-4xl space-y-6 px-4 py-6 sm:px-6 lg:px-9 lg:py-8">
+      <SupportPageHeader
+        title={ticket?.subject ?? "Support request"}
+        description="View the request and messages sent between you and support."
+        backHref="/support"
       />
 
-      <div className="flex-1 px-5 max-w-xl mx-auto w-full space-y-3">
-        {status.hint && <p className="text-xs text-gray-500 dark:text-gray-400 px-1">{status.hint}</p>}
+      {loading ? (
+        <div role="status" aria-live="polite" className="flex min-h-48 items-center justify-center gap-3 rounded-sb-card border border-sb-line bg-sb-surface text-sm text-sb-ink-2">
+          <LoaderCircle aria-hidden="true" className="size-5 animate-spin text-sb-brand-600" />
+          Loading conversation…
+        </div>
+      ) : error ? (
+        <section role="alert" className="rounded-sb-card border border-rose-200 bg-sb-surface p-6">
+          <h2 className="font-semibold text-sb-ink">Couldn’t open this support request</h2>
+          <p className="mt-2 text-sm leading-6 text-sb-ink-2">{error}</p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Button variant="outline" onClick={() => setReload((current) => current + 1)}><RefreshCw aria-hidden="true" /> Try again</Button>
+            <Button variant="ghost" asChild><Link href="/support">Back to inbox</Link></Button>
+          </div>
+        </section>
+      ) : ticket ? (
+        <>
+          <section className="flex flex-col gap-3 rounded-sb-card border border-sb-line bg-sb-surface p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ${STATUS_STYLE[ticket.status] ?? STATUS_STYLE.CLOSED}`}>
+                {humanize(ticket.status)}
+              </span>
+              <span className="text-sm font-medium text-sb-ink-2">{humanize(ticket.category)}</span>
+            </div>
+            <p className="text-sm text-sb-ink-2">Created {formatTimestamp(ticket.createdAt)}</p>
+          </section>
 
-        <ol className="space-y-2" aria-label="Messages">
-          {ticket.messages.map((message) => {
-            const mine = message.senderRole === "USER";
-            return (
-              <li key={message.id} className={cn("flex", mine ? "justify-end" : "justify-start")}>
-                <div
-                  className={cn(
-                    "max-w-[85%] rounded-2xl px-4 py-3",
-                    mine
-                      ? "bg-[#0D4F3C] text-white rounded-br-md"
-                      : "bg-white dark:bg-[#151A1F] border border-black/[0.06] dark:border-white/10 text-[#0C0F14] dark:text-white rounded-bl-md"
-                  )}
-                >
-                  <p className={cn("text-[10px] font-bold uppercase tracking-wide mb-1", mine ? "text-white/70" : "text-[#0D4F3C] dark:text-emerald-300")}>
-                    {mine ? "You" : "SousuBoxx support"}
-                  </p>
-                  <p className="text-sm whitespace-pre-line break-words">{message.content}</p>
-                  <p className={cn("text-[10px] mt-1.5", mine ? "text-white/60" : "text-gray-400")}>{formatDateTime(message.createdAt)}</p>
+          <section aria-label="Conversation" className="space-y-4">
+            {ticket.messages?.length ? ticket.messages.map((item) => (
+              <article key={item.id} className={`flex ${item.senderRole === "USER" ? "justify-end" : "justify-start"}`}>
+                <div className={`w-full max-w-2xl rounded-sb-card border p-4 sm:p-5 ${item.senderRole === "USER" ? "border-sb-brand-200 bg-sb-tint/50" : "border-sb-line bg-sb-surface"}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-sm font-semibold text-sb-ink">{item.senderRole === "USER" ? "You" : "Support"}</h2>
+                    <time dateTime={item.createdAt} className="text-xs text-sb-ink-2">{formatTimestamp(item.createdAt)}</time>
+                  </div>
+                  <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-sb-ink">{item.content}</p>
                 </div>
-              </li>
-            );
-          })}
-        </ol>
-
-        {closed ? (
-          <GPCard className="space-y-3">
-            <p className="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-300">
-              <Lock className="w-4 h-4 shrink-0 mt-0.5" /> {TICKET_STATUS.CLOSED.hint}
-            </p>
-            <GPSecondaryButton onClick={() => router.push(supportNewTicketHref({ category: ticket.category, poolId: ticket.poolId ?? undefined }))}>
-              Open a new ticket
-            </GPSecondaryButton>
-          </GPCard>
-        ) : (
-          <GPCard className="space-y-2">
-            <label htmlFor="ticket-reply" className="block text-xs font-bold text-[#0C0F14] dark:text-white">
-              {ticket.status === "RESOLVED" ? "Still need help? Reply to reopen" : "Reply"}
-            </label>
-            <Textarea
-              id="ticket-reply"
-              value={reply}
-              maxLength={MESSAGE_MAX}
-              onChange={(e) => {
-                setReply(e.target.value);
-                setReplyError(null);
-              }}
-              rows={3}
-              className="rounded-xl bg-white dark:bg-[#0C0F14] border-black/10 dark:border-white/10 text-[#0C0F14] dark:text-white"
-            />
-            {replyError && (
-              <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
-                {replyError}
-              </p>
+              </article>
+            )) : (
+              <div className="rounded-sb-card border border-sb-line bg-sb-surface p-5 text-sm text-sb-ink-2">No messages were returned for this request.</div>
             )}
-            <GPPrimaryButton className="h-12" disabled={!reply.trim()} loading={sending} onClick={send}>
-              <Send className="w-4 h-4" /> Send
-            </GPPrimaryButton>
-          </GPCard>
-        )}
-      </div>
+          </section>
+
+          {canReply ? (
+            <form onSubmit={handleSend} noValidate className="space-y-4 rounded-sb-card border border-sb-line bg-sb-surface p-5 sm:p-6">
+              <div>
+                <label htmlFor="support-reply" className="text-sm font-semibold text-sb-ink">Reply to this request</label>
+                <p className="mt-1 text-sm text-sb-ink-2">Replies are added to this ticket’s conversation.</p>
+              </div>
+              <Textarea
+                id="support-reply"
+                value={message}
+                onChange={(event) => { setMessage(event.target.value); setSendError(null); }}
+                maxLength={SUPPORT_MESSAGE_MAX + 1}
+                rows={5}
+                required
+                disabled={pending}
+                aria-describedby="reply-count"
+                placeholder="Write your reply…"
+                className="min-h-32 resize-y"
+              />
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p id="reply-count" className="text-xs text-sb-ink-2">{messageLength}/{SUPPORT_MESSAGE_MAX}</p>
+                <Button type="submit" disabled={pending || !isLoaded || !trimmedMessage || messageLength > SUPPORT_MESSAGE_MAX}>
+                  {pending ? <><LoaderCircle aria-hidden="true" className="animate-spin" />Sending…</> : <>Send reply<Send aria-hidden="true" /></>}
+                </Button>
+              </div>
+              {sendError && <div role="alert" className="flex items-start gap-2 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm leading-6 text-rose-800"><AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />{sendError}</div>}
+            </form>
+          ) : (
+            <section className="rounded-sb-card border border-sb-line bg-sb-surface p-5">
+              <h2 className="font-semibold text-sb-ink">This ticket is closed</h2>
+              <p className="mt-2 text-sm leading-6 text-sb-ink-2">A reply can’t be added to a closed ticket. Start a new support request if you still need help.</p>
+              <Button asChild className="mt-4"><Link href="/support/new">Open a new request</Link></Button>
+            </section>
+          )}
+        </>
+      ) : null}
     </main>
   );
 }

@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { groupPoolsEnabled } from "@/lib/featureFlags";
-import { useGroupPoolService } from "@/services/groupPoolService";
+import { groupPoolService } from "@/services/groupPoolService";
 
 export interface DebtStatus {
   /** null until loaded (or when the check failed: then let the server's gate decide). */
@@ -19,14 +18,13 @@ export interface DebtStatus {
  * limit to 0 (DR-05, GP-56), so join screens block up front instead of letting the request fail.
  */
 export function useDebtStatus(userId: string, ready: boolean): DebtStatus {
-  const groupService = useGroupPoolService();
   const [state, setState] = useState<Omit<DebtStatus, "reload">>({ inDebt: null, platformOwed: 0, groupOwed: 0, total: 0 });
 
   const reload = useCallback(() => {
-    if (!ready) return;
+    if (!ready || !userId) return;
     Promise.all([
       api.getUserCheckingAccount(userId).then((res) => (res.success ? Number(res.checkingAccount?.amountOwedBalance ?? 0) : null)),
-      groupPoolsEnabled ? groupService.getMyDebts(userId).then((d) => d.totalOutstanding) : Promise.resolve(0),
+      groupPoolService.getMyGroupPoolDebts(userId).then((d) => d.totalOutstanding, () => 0),
     ]).then(
       ([platformOwed, groupOwed]) => {
         if (platformOwed === null) return;
@@ -35,7 +33,7 @@ export function useDebtStatus(userId: string, ready: boolean): DebtStatus {
       },
       () => {}
     );
-  }, [ready, userId, groupService]);
+  }, [ready, userId]);
 
   useEffect(() => {
     reload();

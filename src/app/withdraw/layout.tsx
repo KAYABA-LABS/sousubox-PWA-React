@@ -1,7 +1,7 @@
-import { withdrawalsEnabled } from "@/lib/featureFlags";
-import { WithdrawalsComingSoon } from "./WithdrawalsComingSoon";
+import type { ReactNode } from "react";
+import { FlowShell } from "@/components/shell/FlowShell";
 
-export default function WithdrawLayout({ children }: { children: React.ReactNode }) {
-  if (!withdrawalsEnabled) return <WithdrawalsComingSoon />;
-  return children;
+/** Wraps /withdraw pages in the app frame (desktop sidebar). */
+export default function Layout({ children }: { children: ReactNode }) {
+  return <FlowShell>{children}</FlowShell>;
 }

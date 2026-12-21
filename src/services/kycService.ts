@@ -3,11 +3,21 @@
 import { useMemo } from "react";
 import { api, type KycStatus, type KycSession } from "@/lib/api";
 
+export type KycDetails = KycStatus & {
+  submittedAt: string;
+  verifiedAt?: string;
+  expiresAt?: string;
+  rejectionReason?: string;
+};
+
 export function useKycService() {
   return useMemo(() => ({
-    getStatus: async (userId: string): Promise<KycStatus> => {
+    getStatus: async (userId: string): Promise<KycDetails> => {
       const result = await api.getKycStatus(userId);
-      return result.data || { status: "NOT_SUBMITTED" };
+      if (!result.success || !result.data) {
+        throw new Error(result.message || result.error || "Failed to fetch identity verification status");
+      }
+      return result.data;
     },
 
     createSession: async (

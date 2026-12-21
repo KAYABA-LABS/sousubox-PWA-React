@@ -7,16 +7,18 @@ import type { PoolMemberRef } from "@/lib/api";
 import type { ContributionRingStatus, MemberCycleStatus } from "./activePoolDerivations";
 
 const SIZE_CLASSES = {
-  xs: "w-6 h-6 text-[9px]",
-  sm: "w-8 h-8 text-[10px]",
+  xs: "w-6 h-6 text-[10px]",
+  sm: "w-8 h-8 text-[11px]",
   md: "w-10 h-10 text-xs",
 } as const;
 
+// Ring colours come from the sb palette rather than stock amber and red.
 const RING_CLASSES: Record<ContributionRingStatus, string> = {
-  paid: "ring-2 ring-emerald-500 dark:ring-emerald-400",
-  pending: "ring-2 ring-amber-500 dark:ring-amber-400",
-  overdue: "ring-2 ring-red-500 dark:ring-red-400",
-  uncovered: "outline-2 outline-dashed outline-offset-2 outline-amber-500 dark:outline-amber-400",
+  paid: "ring-2 ring-sb-brand-500 dark:ring-sb-brand-400",
+  pending: "ring-2 ring-sb-amber",
+  overdue: "ring-2 ring-sb-danger",
+  // A defaulted member's day the group pool's guarantee couldn't cover yet.
+  uncovered: "outline-2 outline-dashed outline-offset-2 outline-sb-amber",
 };
 
 interface MemberAvatarProps {
@@ -25,27 +27,37 @@ interface MemberAvatarProps {
   size?: keyof typeof SIZE_CLASSES;
   muted?: boolean;
   className?: string;
+  /** Short text shown under the avatar, such as contribution progress "3/7". */
+  caption?: string;
 }
 
-export function MemberAvatar({ user, status, size = "sm", muted, className }: MemberAvatarProps) {
+/** Member avatar with an optional caption below it. */
+export function MemberAvatar({ user, status, size = "sm", muted, className, caption }: MemberAvatarProps) {
   const name = memberName(user);
-  return (
+  const avatar = (
     <Avatar
       role="img"
       aria-label={name}
       className={cn(
         SIZE_CLASSES[size],
-        "ring-offset-2 ring-offset-white dark:ring-offset-[#151A1F]",
+        "ring-offset-2 ring-offset-sb-surface",
         status && RING_CLASSES[status],
         muted && "opacity-50 grayscale",
         className
       )}
     >
       {user.photoUrl && <AvatarImage src={user.photoUrl} alt={name} />}
-      <AvatarFallback className="bg-[#0D4F3C]/10 dark:bg-[#156B53]/15 text-[#0D4F3C] dark:text-[#156B53] font-bold">
+      <AvatarFallback className="bg-sb-brand-800/10 dark:bg-sb-brand-700/15 text-sb-brand-600 font-bold">
         {memberInitials(user)}
       </AvatarFallback>
     </Avatar>
+  );
+  if (!caption) return avatar;
+  return (
+    <div className="flex flex-col items-center gap-1">
+      {avatar}
+      <span className="text-[12px] font-medium text-sb-ink-2 tabular-nums">{caption}</span>
+    </div>
   );
 }
 
@@ -54,23 +66,13 @@ interface MemberContributionAvatarProps {
   size?: keyof typeof SIZE_CLASSES;
 }
 
-/** Member avatar with a "paid/total days" fraction underneath, for contribution cards. */
+/** Member avatar with a "paid/total days" count underneath, for contribution cards. */
 export function MemberContributionAvatar({ member, size = "sm" }: MemberContributionAvatarProps) {
   const { user, status, paidDays, totalDays } = member;
-  const complete = totalDays > 0 && paidDays >= totalDays;
   const label = `${memberName(user)}, ${paidDays} of ${totalDays} days paid`;
   return (
-    <div role="group" aria-label={label} title={label} className="flex flex-col items-center gap-1.5">
-      <MemberAvatar user={user} status={status} size={size} />
-      <span
-        aria-hidden="true"
-        className={cn(
-          "text-[10px] font-semibold tabular-nums leading-none",
-          complete ? "text-emerald-600 dark:text-emerald-400" : "text-gray-500 dark:text-gray-400"
-        )}
-      >
-        {paidDays}/{totalDays}
-      </span>
+    <div role="group" aria-label={label} title={label}>
+      <MemberAvatar user={user} status={status} size={size} caption={`${paidDays}/${totalDays}`} />
     </div>
   );
 }

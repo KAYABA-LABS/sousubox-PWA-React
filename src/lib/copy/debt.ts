@@ -1,4 +1,4 @@
-import { formatGhs } from "@/lib/pool-format";
+import { formatGHS as formatGhs } from "@/lib/format";
 
 /** User-facing strings for platform and group debt (Business decisions DR-01 to DR-06, A1, GP-54/55). */
 export const debtCopy = {

@@ -1,35 +1,15 @@
 "use client";
 
-import { useState } from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import {
-  Shield,
-  AlertTriangle,
-  Users,
-  FileText,
-  Info,
-  Loader2,
-  XCircle,
-  Repeat,
-  HandCoins,
-  Wallet,
-  Receipt,
-  Clock,
-  Globe,
-  RefreshCw,
-  CalendarDays,
-} from "lucide-react";
-import type { DiscoverPool, AvailablePoolDetails } from "@/lib/api";
-import { poolBadge } from "@/lib/pool-format";
+import { Loader2, XCircle } from "lucide-react";
+import { Badge } from "@/components/ds";
+import { PayoutBreakdown } from "@/components/pools/PayoutBreakdown";
+import { SegmentMeter } from "@/components/pools/SegmentMeter";
+import { formatGHS } from "@/lib/format";
+import { perPeriod, poolBadge, shortPoolName } from "@/lib/pool-format";
 import { DebtJoinBlock } from "@/components/pools/DebtJoinBlock";
+import type { DiscoverPool, AvailablePoolDetails } from "@/lib/api";
 
 interface PoolDetailModalProps {
   listItem: DiscoverPool;
@@ -40,10 +20,31 @@ interface PoolDetailModalProps {
   onClose: () => void;
   onJoin: (poolId: string, slots: number) => void;
   isJoining: boolean;
-  /** Total the user owes; when > 0 joining is blocked with a link to the debts page. */
+  /** Total the user owes; when above 0 joining is blocked with a link to the debts page. */
   owedTotal?: number;
 }
 
+/** Long date such as "20 December 2026", or null. */
+function formatLongDate(value: string | null | undefined) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+}
+
+/** One line of the join-cost slip: a label, what it is for, and its amount. */
+function CostLine({ label, note, value }: { label: string; note: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4">
+      <dt>
+        <span className="block text-[14px] text-sb-ink">{label}</span>
+        <span className="mt-0.5 block max-w-[22ch] text-[13px] leading-snug text-sb-ink-2">{note}</span>
+      </dt>
+      <dd className="shrink-0 text-[15px] font-medium whitespace-nowrap text-sb-ink tabular">{value}</dd>
+    </div>
+  );
+}
+
+/** Pool dialog shown from Discover: how the pool pays out, seats left and what joining costs, with the join action. */
 export function PoolDetailModal({
   listItem,
   details,
@@ -55,217 +56,109 @@ export function PoolDetailModal({
   isJoining,
   owedTotal = 0,
 }: PoolDetailModalProps) {
+  const badge = poolBadge(listItem.template);
   const slots = 1;
-  const [activeTab, setActiveTab] = useState("info");
+  const ready = !!details && !detailsError;
 
-  const spotsRemaining = details?.spotsRemaining ?? listItem.spotsRemaining;
-  const joiningAmount = details?.joinAmount ?? 0;
-  const joiningFee = details?.template.joiningFee ?? 0;
-
-
-  const getFrequencyLabel = (freq: string) => {
-    switch (freq?.toUpperCase()) {
-      case "DAILY": return "daily";
-      case "WEEKLY": return "weekly";
-      case "BI_WEEKLY": return "Twice Weekly";
-      case "MONTHLY": return "monthly";
-      default: return freq?.toLowerCase() || "daily";
-    }
-  };
+  const members = details?.template.maxMembers ?? listItem.template?.maxMembers ?? 0;
+  const joined = details?.currentMemberCount ?? listItem.currentMemberCount;
+  const spotsLeft = details?.spotsRemaining ?? listItem.spotsRemaining;
+  const joinTotal = details?.joinAmount ?? 0;
+  const fee = details?.joiningFee ?? details?.template.joiningFee ?? 0;
+  const reserve = details?.securityReserve ?? Math.max(0, joinTotal - fee);
+  const startLabel = formatLongDate(details?.startDate);
+  const contribution = details?.contributionAmount ?? listItem.contributionAmount;
+  const frequency = details?.frequency ?? listItem.frequency;
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="bg-white dark:bg-[#151A1F] border-gray-200 dark:border-white/10 max-w-lg max-h-[90vh] overflow-hidden flex flex-col p-0 gap-0">
-        {/* Header */}
-        <DialogHeader className="px-5 pt-5 pb-4 border-b border-gray-200 dark:border-white/10">
-          <div className="flex items-start justify-between pr-10">
-            <div>
-              <DialogTitle className="text-lg font-bold text-gray-900 dark:text-white">{listItem.template.name}</DialogTitle>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                {[poolBadge(listItem.template), getFrequencyLabel(listItem.frequency)].filter(Boolean).join(" • ")}
-              </p>
-            </div>
-            <Badge className="bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">{spotsRemaining} spots left</Badge>
-          </div>
-
-          {details && !detailsError && (
-            <>
-              {/* Slot Selector */}
-              {/* <div className="mt-4">
-                <p className="text-sm text-gray-700 mb-2">How many slots?</p>
-                <div className="flex items-center gap-4">
-                  <Button
-                    variant="secondary"
-                    size="icon"
-                    onClick={() => setSlots(Math.max(1, slots - 1))}
-                    disabled={slots <= 1}
-                  >
-                    <Minus className="w-4 h-4" />
-                  </Button>
-                  <span className="text-2xl font-bold text-gray-900 w-8 text-center">{slots}</span>
-                  <Button
-                    variant="secondary"
-                    size="icon"
-                    onClick={() => setSlots(Math.min(spotsRemaining, slots + 1))}
-                    disabled={slots >= spotsRemaining}
-                  >
-                    <Plus className="w-4 h-4" />
-                  </Button>
-                </div>
-                <p className="text-xs text-gray-500 mt-2">
-                  You&apos;ll have {slots} {slots === 1 ? "location" : "locations"} in the rotation and contribute{" "}
-                  <span className="text-gray-900 font-medium">
-                    GH₵{(listItem.contributionAmount * slots).toFixed(2)} {getFrequencyLabel(listItem.frequency)}
-                  </span>
-                </p>
-              </div> */}
-
-              {/* Entry Payment Card */}
-              <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-xl p-4 mt-4">
-                <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-500/15 flex items-center justify-center shrink-0 mt-0.5">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-900 dark:text-gray-100">
-                      <span className="font-semibold">Entry payment:</span>{" "}
-                      <span className="text-amber-600 dark:text-amber-400 font-bold">GH₵{joiningAmount.toFixed(2)} per slot</span>
-                      {" "} It&apos;s added to your payout when it&apos;s your turn.
-                    </p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                      Your first contribution would be due on the group&apos;s start day.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </>
-          )}
+      <DialogContent className="flex max-h-[90dvh] w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
+        <DialogHeader className="gap-3 px-5 pt-5 pr-14 pb-5 text-left sm:px-6 sm:pt-6 sm:pb-6">
+          {badge && <Badge tone="success" className="self-start">{badge}</Badge>}
+          <DialogTitle className="text-[22px] leading-tight font-semibold tracking-[-0.01em] text-balance text-sb-ink sm:text-[26px]">
+            {shortPoolName(listItem.template.name)}
+          </DialogTitle>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] text-sb-ink-2 tabular">
+            <span>{formatGHS(contribution)} {perPeriod(frequency)}</span>
+            <span aria-hidden="true" className="text-sb-ink-3">·</span>
+            <span>{members} members</span>
+          </p>
         </DialogHeader>
 
-        {/* Body */}
         {isLoadingDetails && !details && (
-          <div className="flex-1 flex items-center justify-center py-16">
-            <Loader2 className="w-6 h-6 animate-spin text-emerald-600 dark:text-emerald-400" />
+          <div className="flex flex-1 items-center justify-center py-16">
+            <Loader2 aria-label="Loading pool details" className="size-6 animate-spin text-sb-brand-600 dark:text-sb-brand-400" />
           </div>
         )}
 
         {detailsError && (
-          <div className="flex-1 flex flex-col items-center justify-center py-16 px-5 text-center">
-            <XCircle className="w-10 h-10 text-amber-600 dark:text-amber-400 mb-3" />
-            <p className="text-sm text-gray-700 dark:text-gray-300 mb-4">{detailsError}</p>
+          <div className="flex flex-1 flex-col items-center justify-center px-5 py-16 text-center">
+            <XCircle aria-hidden="true" className="mb-3 size-10 text-sb-amber" />
+            <p className="mb-4 text-[14px] text-sb-ink-2">{detailsError}</p>
             <Button variant="secondary" onClick={onClose}>Close</Button>
           </div>
         )}
 
-        {details && !detailsError && (
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 overflow-hidden flex flex-col">
-            <TabsList className="mx-5 mt-4 flex h-auto gap-1 rounded-full bg-emerald-50 p-1.5 dark:bg-emerald-500/10">
-              {([
-                { value: "info", label: "Info", icon: Info },
-                { value: "members", label: "Members", icon: Users },
-                { value: "rules", label: "Rules", icon: FileText },
-              ] as const).map(({ value, label, icon: Icon }) => (
-                <TabsTrigger
-                  key={value}
-                  value={value}
-                  className="flex-1 gap-1.5 rounded-full px-5 py-2 text-sm font-medium text-emerald-800/70 shadow-none transition-all hover:text-emerald-900 dark:text-emerald-200/60 dark:hover:text-emerald-100 data-[state=active]:bg-[#0D4F3C] data-[state=active]:text-white data-[state=active]:shadow-md data-[state=active]:shadow-[#0D4F3C]/30 data-[state=active]:hover:bg-[#156B53] dark:data-[state=active]:text-white"
-                >
-                  <Icon className="h-4 w-4" />
-                  {label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-
-            <div className="flex-1 overflow-y-auto p-5">
-              <TabsContent value="info" className="mt-0">
-                <div className="space-y-3 border border-gray-200 dark:border-white/10 rounded-xl p-4">
-                  {([
-                    [Repeat, "Pay", getFrequencyLabel(details.frequency)],
-                    [HandCoins, "Payout", `GH₵${details.payoutAmount}`],
-                    [Wallet, "Join Amount", `GH₵${joiningAmount.toFixed(2)}`],
-                    [Receipt, "Entry Fee", `GH₵${joiningFee.toFixed(2)}`],
-                    [Clock, "Late Fee", "GH₵0.00"],
-                    [Globe, "Type", "Public"],
-                    [RefreshCw, "Cycles", String(details.totalCycles)],
-                    [CalendarDays, "Started", details.startDate ? new Date(details.startDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "TBD"],
-                  ] as const).map(([Icon, label, value]) => (
-                    <div key={label} className="flex justify-between items-center py-2">
-                      <span className="flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-300">
-                        <Icon className="h-4 w-4 text-gray-500 dark:text-gray-400" />
-                        {label}
-                      </span>
-                      <span className="text-sm font-medium text-gray-900 dark:text-white">{value}</span>
-                    </div>
-                  ))}
-                </div>
-              </TabsContent>
-
-              <TabsContent value="members" className="mt-0">
-                <div className="text-center py-8">
-                  <Users className="w-10 h-10 text-gray-500 dark:text-gray-400 mx-auto mb-3" />
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mb-2">
-                    For everyone&apos;s privacy, other members&apos; names and contacts are hidden.
-                  </p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Slot numbers are revealed when the group starts.</p>
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-4">
-                    {details.currentMemberCount} of {details.template.maxMembers} slots filled
-                  </p>
-                </div>
-              </TabsContent>
-
-              <TabsContent value="rules" className="mt-0">
-                <div className="space-y-4">
-                  <div className="bg-gray-100 dark:bg-white/5 rounded-xl p-4">
-                    <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
-                      Pay GH₵{details.contributionAmount.toFixed(2)} {getFrequencyLabel(details.frequency)}. After every cycle
-                      one person receives GH₵{details.payoutAmount.toFixed(2)} payout. The cycle continues
-                      until everyone in the group has had their turn.
+        {ready && (
+          <>
+            <div className="min-h-0 flex-1 overflow-y-auto md:grid md:grid-cols-[minmax(0,1fr)_19rem] md:overflow-hidden">
+              <div className="space-y-8 px-5 pt-2 pb-6 sm:px-6 md:overflow-y-auto">
+                <PayoutBreakdown
+                  tier={listItem.template.tier}
+                  showTier={false}
+                  intervalDays={details.payoutIntervalDays}
+                  members={members}
+                  contribution={details.contributionAmount}
+                  payout={details.payoutAmount}
+                />
+                <section aria-labelledby="modal-seats">
+                  <div className="flex items-baseline justify-between gap-4">
+                    <h3 id="modal-seats" className="text-[15px] font-semibold text-sb-ink">Seats</h3>
+                    <p className="text-[14px] text-sb-ink-2">
+                      <span className="font-semibold text-sb-ink tabular">{spotsLeft}</span> {spotsLeft === 1 ? "seat" : "seats"} left
                     </p>
                   </div>
-                  <div className="bg-gray-100 dark:bg-white/5 rounded-xl p-4">
-                    <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
-                      <span className="font-semibold text-amber-600 dark:text-amber-400">Entry fee:</span>{" "}
-                      GH₵{joiningAmount.toFixed(2)} per slot is required as insurance against defaults.
-                      {/* This fee is returned in your payout when it&apos;s your turn. */}
-                      This Amount is stored as reserve funds for user contributions and used as a lifeline.
-                    </p>
-                  </div>
-                </div>
-              </TabsContent>
+                  <SegmentMeter className="mt-3" filled={joined} total={members} label={`${joined} of ${members} seats filled`} />
+                  <p className="mt-3 text-[14px] text-sb-ink-2">
+                    <span className="font-semibold text-sb-ink tabular">{joined}</span> of <span className="tabular">{members}</span> members have joined.
+                    The cycle repeats until everyone has had a turn. Names stay hidden until the pool starts.
+                  </p>
+                </section>
+              </div>
+
+              <div className="bg-sb-surface-2 px-5 py-6 sm:px-6 md:overflow-y-auto">
+                <h3 className="text-[13px] text-sb-ink-2">To join you pay</h3>
+                <p className="mt-1 text-[28px] leading-9 font-semibold text-sb-ink tabular">{formatGHS(joinTotal)}</p>
+                <dl className="mt-6 space-y-4">
+                  <CostLine label="Security reserve" note="Covers missed contributions. Refunded if you leave before the pool starts." value={formatGHS(reserve)} />
+                  <CostLine label="Entry fee" note="Non-refundable processing fee." value={formatGHS(fee)} />
+                </dl>
+                <p className="mt-6 text-[14px] text-sb-ink-2">
+                  After the pool starts you contribute{" "}
+                  <span className="font-semibold text-sb-ink tabular">{formatGHS(details.contributionAmount)}</span> {perPeriod(details.frequency)}.
+                </p>
+              </div>
             </div>
-          </Tabs>
-        )}
 
-        {/* Footer */}
-        {details && !detailsError && (
-          <div className="px-5 pb-5 pt-3 border-t border-gray-200 dark:border-white/10">
-            {/* <div className="flex items-start gap-2 mb-4">
-              <Shield className="w-4 h-4 text-[#0D4F3C] dark:text-[#156B53] mt-0.5 shrink-0" />
-              <p className="text-xs text-gray-500 dark:text-gray-400">
-                Submit your ID verification to join. Your payout is only released once you&apos;re fully verified.{" "}
-                <a href="/kyc" className="text-[#0D4F3C] dark:text-[#156B53] underline">Submit your ID</a>
+            <div className="flex flex-col-reverse gap-3 border-t border-sb-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6">
+              <p className="text-[14px] text-sb-ink-2">
+                {startLabel ? `First contribution is due on ${startLabel}.` : "First contribution is due on the group’s start day."}
               </p>
-            </div> */}
-            {owedTotal > 0 ? (
-              <DebtJoinBlock total={owedTotal} />
-            ) : (
-            <Button
-              onClick={() => onJoin(listItem.id, slots)}
-              disabled={isJoining}
-              className="w-full h-14 bg-[#0D4F3C] hover:bg-[#156B53] text-white font-semibold rounded-full"
-            >
-              {isJoining ? <Loader2 className="w-5 h-5 animate-spin" /> : (
-                <><FileText className="w-5 h-5" /> Join Pool</>
+              {owedTotal > 0 ? (
+                <DebtJoinBlock total={owedTotal} className="sm:max-w-sm" />
+              ) : (
+                <Button
+                  onClick={() => onJoin(listItem.id, slots)}
+                  disabled={isJoining}
+                  className="h-12 rounded-full bg-sb-brand-800 px-8 font-semibold text-white hover:bg-sb-brand-700 sm:min-w-44"
+                >
+                  {isJoining ? <Loader2 aria-label="Joining" className="size-5 animate-spin" /> : `Join pool · ${formatGHS(joinTotal)}`}
+                </Button>
               )}
-            </Button>
-            )}
-          </div>
+            </div>
+          </>
         )}
       </DialogContent>
     </Dialog>
   );
-}
-
-function cn(...classes: (string | undefined | false)[]) {
-  return classes.filter(Boolean).join(" ");
 }

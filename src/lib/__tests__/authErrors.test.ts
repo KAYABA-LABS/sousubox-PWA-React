@@ -40,7 +40,7 @@ describe("apiFetch auth handling", () => {
 
     handler.mockClear();
     mockFetch(403, { success: false, error: "NOT_A_MODERATOR" });
-    await expect(api.getModeratorStatus("u1")).rejects.toMatchObject({ code: "NOT_A_MODERATOR" });
+    await expect(api.getModeratorApplicationStatus("u1")).rejects.toMatchObject({ code: "NOT_A_MODERATOR" });
     expect(handler).not.toHaveBeenCalled();
   });
 });

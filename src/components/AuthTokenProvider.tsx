@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useAuth, useClerk, useUser } from "@clerk/nextjs";
 import { toast } from "sonner";
+import { useAuth, useClerk, useUser } from "@/lib/session";
 import {
+  devBypassUserId,
   FORBIDDEN_USER_MISMATCH,
+  resetApiUserIdGetter,
   setApiUserIdGetter,
   setAuthErrorHandler,
   setAuthTokenGetter,
@@ -27,14 +29,12 @@ export function AuthTokenProvider({ children }: { children: React.ReactNode }) {
     setApiUserIdGetter(() => {
       const databaseUserId = user?.unsafeMetadata?.userId;
       if (typeof databaseUserId === "string") return databaseUserId;
-      return process.env.NEXT_PUBLIC_DEV_BYPASS === "true"
-        ? process.env.NEXT_PUBLIC_DEV_USERID ?? null
-        : null;
+      return devBypassUserId();
     });
 
     return () => {
       setAuthTokenGetter(() => Promise.resolve(null));
-      setApiUserIdGetter(() => null);
+      resetApiUserIdGetter();
     };
   }, [getToken, user]);
 

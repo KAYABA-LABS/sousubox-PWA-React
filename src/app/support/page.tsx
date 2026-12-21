@@ -1,118 +1,123 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { ChevronRight, LifeBuoy, Plus } from "lucide-react";
-import { useDatabaseUserId } from "@/hooks/use-database-user-id";
-import { useRefetchOnFocus } from "@/hooks/use-refetch";
-import { useSupportService } from "@/services/supportService";
-import { resolveGroupPoolError } from "@/lib/groupPoolErrors";
-import { formatDateTime } from "@/lib/pool-format";
-import { categoryLabel, supportNewTicketHref, supportTicketHref, TICKET_STATUS } from "@/lib/support";
-import type { SupportTicket } from "@/lib/api";
-import { Skeleton } from "@/components/ui/skeleton";
-import { GPCard, GPChip, GPPageHeader, GPPrimaryButton } from "@/components/group-pools/ui";
+import { ArrowRight, LoaderCircle, MessageSquareText, Plus, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { SupportPageHeader } from "@/components/support/SupportPageHeader";
+import { supportService, type SupportTicket } from "@/services/supportService";
+import { getApiUserId } from "@/lib/api";
 
-export default function SupportTicketsPage() {
-  const router = useRouter();
-  const { userId, ready } = useDatabaseUserId();
-  const service = useSupportService();
-  const [tickets, setTickets] = useState<SupportTicket[] | null>(null);
+const STATUS_STYLE: Record<string, string> = {
+  OPEN: "border-sb-tint-2 bg-sb-tint text-sb-brand-800",
+  AWAITING_USER: "border-sb-amber-tint bg-sb-amber-tint text-sb-amber",
+  RESOLVED: "border-sb-line bg-sb-surface-2 text-sb-ink-2",
+  CLOSED: "border-sb-line bg-sb-surface-2 text-sb-ink-2",
+};
+
+function formatTimestamp(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Date unavailable"
+    : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+function humanize(value: string) {
+  return value.toLowerCase().replaceAll("_", " ").replace(/^./, (character) => character.toUpperCase());
+}
+
+export default function SupportInboxPage() {
+  const { dbUserId, isLoaded } = useCurrentUser();
+  const databaseUserId = getApiUserId(dbUserId);
+  const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
 
-  const reload = useCallback(() => {
-    if (!ready) return;
-    service.listTickets(userId).then(
-      (list) => {
-        setTickets(list);
-        setError(null);
-      },
-      (err) => {
-        setError(resolveGroupPoolError(err).message);
-        setTickets((prev) => prev ?? []);
+  const loadTickets = useCallback(async (signal: AbortSignal) => {
+    if (!databaseUserId) {
+      setError("Your account ID is not available. Sign in again to view support requests.");
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      setTickets(await supportService.listTickets(databaseUserId, signal));
+    } catch (requestError) {
+      if (!signal.aborted) {
+        setError(requestError instanceof Error ? requestError.message : "Could not load your support tickets.");
       }
-    );
-  }, [ready, service, userId]);
+    } finally {
+      if (!signal.aborted) setLoading(false);
+    }
+  }, [databaseUserId]);
 
   useEffect(() => {
-    reload();
-  }, [reload]);
-  useRefetchOnFocus(reload, ready);
+    if (!isLoaded) return;
+    const controller = new AbortController();
+    void loadTickets(controller.signal);
+    return () => controller.abort();
+  }, [isLoaded, loadTickets, reload]);
 
   return (
-    <main id="main-content" role="main" className="min-h-screen bg-[#FBF6EF] dark:bg-[#0C0F14] flex flex-col pb-24 font-sans">
-      <GPPageHeader
-        eyebrow="Help"
-        title="Support"
-        onBack={() => router.back()}
-        right={
-          <button
-            onClick={() => router.push(supportNewTicketHref())}
-            className="h-10 px-3 inline-flex items-center gap-1.5 rounded-full bg-[#0D4F3C] hover:bg-[#156B53] text-xs font-semibold text-white"
-          >
-            <Plus className="w-4 h-4" /> New ticket
-          </button>
+    <main id="main-content" className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6 lg:px-9 lg:py-8">
+      <SupportPageHeader
+        title="Support inbox"
+        description="Review your support requests and continue a conversation, or start a new request."
+        action={
+          <Button asChild className="w-full shrink-0 sm:w-auto">
+            <Link href="/support/new"><Plus aria-hidden="true" /> New request</Link>
+          </Button>
         }
       />
 
-      <div className="flex-1 px-5 max-w-xl mx-auto w-full space-y-3">
-        {error && (
-          <p role="alert" className="rounded-xl bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300 text-xs p-3">
-            {error}{" "}
-            <button onClick={reload} className="font-bold underline">
-              Try again
-            </button>
-          </p>
-        )}
-
-        {tickets === null ? (
-          <>
-            <Skeleton className="h-20 w-full rounded-[24px] bg-black/5 dark:bg-white/5" />
-            <Skeleton className="h-20 w-full rounded-[24px] bg-black/5 dark:bg-white/5" />
-          </>
-        ) : tickets.length === 0 && !error ? (
-          <GPCard className="flex flex-col items-center text-center py-12">
-            <div className="w-16 h-16 rounded-full bg-[#0D4F3C]/10 dark:bg-[#156B53]/15 flex items-center justify-center mb-4 text-[#0D4F3C] dark:text-emerald-300">
-              <LifeBuoy className="w-7 h-7" strokeWidth={1.75} />
-            </div>
-            <h2 className="text-base font-bold text-[#0C0F14] dark:text-white mb-1">No support tickets yet</h2>
-            <p className="text-xs text-gray-500 dark:text-gray-400 max-w-[260px] leading-relaxed mb-5">
-              Tell us what&apos;s wrong and our team will reply here.
-            </p>
-            <GPPrimaryButton className="max-w-[220px]" onClick={() => router.push(supportNewTicketHref())}>
-              Open a ticket
-            </GPPrimaryButton>
-          </GPCard>
-        ) : (
-          <ul className="space-y-2">
-            {tickets.map((ticket) => {
-              const status = TICKET_STATUS[ticket.status] ?? { label: ticket.status, tone: "gray" as const };
-              return (
-                <li key={ticket.id}>
-                  <button
-                    onClick={() => router.push(supportTicketHref(ticket.id))}
-                    className="w-full text-left bg-white dark:bg-[#151A1F] border border-black/[0.04] dark:border-white/10 rounded-[20px] p-4 flex items-center gap-3 hover:border-[#0D4F3C]/30 dark:hover:border-[#156B53]/30"
-                  >
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        <GPChip tone={status.tone}>{status.label}</GPChip>
-                        <span className="text-[10px] text-gray-400 dark:text-gray-500 uppercase tracking-wider font-semibold truncate">
-                          {categoryLabel(ticket.category)}
-                        </span>
-                      </div>
-                      <p className="text-sm font-semibold text-[#0C0F14] dark:text-white truncate">{ticket.subject}</p>
-                      <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                        Last activity {formatDateTime(ticket.lastMessageAt)}
-                      </p>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-gray-400 shrink-0" />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
+      {loading ? (
+        <div role="status" aria-live="polite" className="flex min-h-48 items-center justify-center gap-3 rounded-sb-card border border-sb-line bg-sb-surface text-sm text-sb-ink-2">
+          <LoaderCircle aria-hidden="true" className="size-5 animate-spin text-sb-brand-600" />
+          Loading support requests…
+        </div>
+      ) : error ? (
+        <section role="alert" className="rounded-sb-card border border-rose-200 bg-sb-surface p-6">
+          <h2 className="font-semibold text-sb-ink">Couldn’t load support requests</h2>
+          <p className="mt-2 text-sm leading-6 text-sb-ink-2">{error}</p>
+          <Button className="mt-4" variant="outline" onClick={() => setReload((current) => current + 1)}>
+            <RefreshCw aria-hidden="true" /> Try again
+          </Button>
+        </section>
+      ) : tickets.length === 0 ? (
+        <section className="flex min-h-64 flex-col items-center justify-center rounded-sb-card border border-dashed border-sb-line bg-sb-surface px-6 py-12 text-center">
+          <span className="flex size-12 items-center justify-center rounded-full bg-sb-tint text-sb-brand-700">
+            <MessageSquareText aria-hidden="true" className="size-6" />
+          </span>
+          <h2 className="mt-4 text-lg font-semibold text-sb-ink">No support requests yet</h2>
+          <p className="mt-2 max-w-md text-sm leading-6 text-sb-ink-2">When you contact support from here, your request and replies will appear in this inbox.</p>
+          <Button asChild className="mt-5"><Link href="/support/new"><Plus aria-hidden="true" /> Start a request</Link></Button>
+        </section>
+      ) : (
+        <section aria-label="Your support requests" className="space-y-3">
+          {tickets.map((ticket) => (
+            <Link
+              key={ticket.id}
+              href={`/support/${encodeURIComponent(ticket.id)}`}
+              className="group flex flex-col gap-4 rounded-sb-card border border-sb-line bg-sb-surface p-5 transition-colors hover:border-sb-brand-300 hover:bg-sb-surface/90 focus-visible:outline-2 focus-visible:outline-sb-brand-600 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ${STATUS_STYLE[ticket.status] ?? STATUS_STYLE.CLOSED}`}>
+                    {humanize(ticket.status)}
+                  </span>
+                  <span className="text-xs font-medium text-sb-ink-2">{humanize(ticket.category)}</span>
+                </div>
+                <h2 className="mt-3 truncate text-base font-semibold text-sb-ink group-hover:text-sb-brand-700">{ticket.subject}</h2>
+                <p className="mt-1 text-sm text-sb-ink-2">Last updated {formatTimestamp(ticket.lastMessageAt)}</p>
+              </div>
+              <ArrowRight aria-hidden="true" className="hidden size-5 shrink-0 text-sb-ink-2 transition-transform group-hover:translate-x-1 sm:block" />
+            </Link>
+          ))}
+        </section>
+      )}
     </main>
   );
 }

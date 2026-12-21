@@ -1,4 +1,3 @@
-import { groupPoolsEnabled } from "@/lib/featureFlags";
 import { readPendingInviteCode } from "@/lib/pendingInvite";
 import { isSafeRelativePath } from "@/lib/safeRedirect";
 
@@ -24,7 +23,7 @@ export function postAuthDestination(fallback = "/dashboard") {
   if (typeof window === "undefined") return fallback;
   const redirect = sameOriginPath(new URLSearchParams(window.location.search).get("redirect_url"), window.location.origin);
   if (redirect && !redirect.startsWith("/signin") && !redirect.startsWith("/signup")) return redirect;
-  const invite = groupPoolsEnabled ? readPendingInviteCode() : null;
+  const invite = readPendingInviteCode();
   if (invite) return `/pools/join?code=${encodeURIComponent(invite)}`;
   return fallback;
 }

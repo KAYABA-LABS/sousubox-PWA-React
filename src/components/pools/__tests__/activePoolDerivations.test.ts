@@ -26,9 +26,9 @@ describe("payoutStatusMap", () => {
   it("indexes the transparency timeline by cycle", () => {
     const map = payoutStatusMap({
       payoutTimeline: [
-        { cycleNumber: 1, recipient: null, isMe: false, expectedPayoutDate: "2026-10-01", status: "COMPLETED" },
-        { cycleNumber: 2, recipient: null, isMe: true, expectedPayoutDate: "2026-10-08", status: "HOLD" },
-        { cycleNumber: 3, recipient: null, isMe: false, expectedPayoutDate: "2026-10-15", status: "FAILED" },
+        { cycleNumber: 1, recipient: "", photoUrl: null, isMe: false, expectedPayoutDate: "2026-10-01", status: "COMPLETED" },
+        { cycleNumber: 2, recipient: "", photoUrl: null, isMe: true, expectedPayoutDate: "2026-10-08", status: "HOLD" },
+        { cycleNumber: 3, recipient: "", photoUrl: null, isMe: false, expectedPayoutDate: "2026-10-15", status: "FAILED" },
       ],
     });
     expect(map.get(2)).toBe("HOLD");
@@ -43,7 +43,7 @@ describe("payoutStatusMap", () => {
 
 describe("poolHref", () => {
   it("routes by origin", () => {
-    expect(poolHref("p1", { origin: "GROUP" }, "active")).toBe("/pools/group/p1");
+    expect(poolHref("p1", { origin: "GROUP" }, "active")).toBe("/pools/p1?type=active");
     expect(poolHref("p1", { origin: "TEMPLATE" }, "joined")).toBe("/pools/p1?type=joined");
     expect(poolHref("p1", undefined, "active")).toBe("/pools/p1?type=active");
   });
@@ -55,7 +55,17 @@ const day = (
   cycleNumber: number,
   completed: boolean,
   cycleStatus = completed ? "COMPLETED_ON_TIME" : "PENDING"
-): ActivePoolContributionEntry => ({ cycleNumber, user, amount: 20, cycleStatus, completed, isMine: user.id === "me", prepaid: false });
+): ActivePoolContributionEntry => ({
+  cycleNumber,
+  dayNumber: 1,
+  dueDate: "2026-10-13T00:00:00.000Z",
+  user,
+  amount: 20,
+  cycleStatus,
+  completed,
+  isMine: user.id === "me",
+  prepaid: false,
+});
 
 describe("collapseByMember", () => {
   const ama = member("ama");

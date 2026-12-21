@@ -1,137 +1,89 @@
-"use client";
-
-import { useMemo } from "react";
 import {
   api,
   ApiError,
-  type GroupEnvelope,
-  type CreateJoinRequestBody,
-  type GroupPoolConfigInput,
-  type GroupPoolUpdateInput,
-  type JoinRequestStatus,
-  type ModeratorApplication,
-  type UploadOptions,
+  type GroupPoolDebt,
+  type GroupPoolEnvelope,
+  type GroupPoolJoinRequest,
+  type GroupPoolPreview,
+  type GroupPoolSwap,
+  type GroupPoolTransparency,
+  type MyGroupPoolDebts,
+  type RelockGroupPoolReserveResult,
+  type RepayGroupPoolDebtResult,
+  type GroupPoolJoinRequestInput,
+  type ModeratorApplicationStatus,
+  type ModeratedGroupPoolOverview,
+  type ModeratorEarningsOverview,
 } from "@/lib/api";
-import { buildModeratorApplicationForm } from "@/lib/moderatorDocuments";
-import { normalizeMember, type GroupPoolMember } from "@/lib/groupPoolMembers";
 
-/** Unwraps `data`, throwing an `ApiError` when the envelope reports failure. */
-async function unwrap<T>(request: Promise<GroupEnvelope<T>>, fallback: string): Promise<T> {
-  const result = await request;
+function requireGroupPoolData<T>(result: GroupPoolEnvelope<T>, action: string): T {
   if (!result.success) {
-    throw new ApiError(result.message || result.error || fallback, result.error, {
-      details: result.details,
-      data: result.data,
-    });
+    throw new ApiError(result.message || result.error || `Failed to ${action}`, result.error);
   }
-  return result.data as T;
+  if (result.data === undefined || result.data === null) {
+    throw new ApiError(`Incomplete response while trying to ${action}`, "INCOMPLETE_GROUP_POOL_RESPONSE");
+  }
+  return result.data;
 }
 
-export function useGroupPoolService() {
-  return useMemo(() => ({
-    // Member side
-    getPreview: (userId: string, code: string) =>
-      unwrap(api.getGroupPoolPreview(userId, code), "Failed to load pool"),
-
-    requestToJoin: (userId: string, body: CreateJoinRequestBody) =>
-      unwrap(api.createJoinRequest(userId, body), "Failed to send request"),
-
-    getMyRequests: async (userId: string) =>
-      (await unwrap(api.getMyJoinRequests(userId), "Failed to load requests")) ?? [],
-
-    cancelRequest: (userId: string, requestId: string) =>
-      unwrap(api.cancelJoinRequest(userId, requestId), "Failed to cancel request"),
-
-    completeJoin: (userId: string, requestId: string) =>
-      unwrap(api.completeJoin(userId, requestId), "Failed to complete join"),
-
-    acceptOrder: (userId: string, poolId: string) =>
-      unwrap(api.acceptPayoutOrder(userId, poolId), "Failed to accept order"),
-
-    relockReserve: (userId: string, poolId: string, amount: number) =>
-      unwrap(api.relockReserve(poolId, userId, amount), "Failed to lock reserve"),
-
-    getMyDebts: async (userId: string) =>
-      (await unwrap(api.getMyGroupDebts(userId), "Failed to load debts")) ?? { totalOutstanding: 0, debts: [] },
-
-    repayDebt: (userId: string, poolId?: string) =>
-      unwrap(api.repayGroupDebt(userId, poolId), "Failed to repay"),
-
-    getTransparency: (userId: string, poolId: string) =>
-      unwrap(api.getPoolTransparency(userId, poolId), "Failed to load pool"),
-
-    getSwaps: async (userId: string, poolId: string) =>
-      (await unwrap(api.getPoolSwaps(userId, poolId), "Failed to load swaps")) ?? [],
-
-    acceptSwap: (userId: string, swapId: string) =>
-      unwrap(api.acceptSwap(userId, swapId), "Failed to accept swap"),
-
-    declineSwap: (userId: string, swapId: string) =>
-      unwrap(api.declineSwap(userId, swapId), "Failed to decline swap"),
-
-    // Moderator side
-    getModeratorStatus: (userId: string) =>
-      unwrap(api.getModeratorStatus(userId), "Failed to load moderator status"),
-
-    applyForModerator: (userId: string, application: ModeratorApplication, opts?: UploadOptions) =>
-      unwrap(api.applyForModerator(userId, buildModeratorApplicationForm(application), opts), "Failed to apply"),
-
-    getModeratedPools: async (userId: string) =>
-      (await unwrap(api.getModeratedPools(userId), "Failed to load pools")) ?? [],
-
-    createPool: (userId: string, body: GroupPoolConfigInput) =>
-      unwrap(api.createGroupPool(userId, body), "Failed to create pool"),
-
-    updatePool: (userId: string, poolId: string, body: GroupPoolUpdateInput) =>
-      unwrap(api.updateGroupPool(userId, poolId, body), "Failed to update pool"),
-
-    regenerateInviteCode: (userId: string, poolId: string) =>
-      unwrap(api.regenerateInviteCode(userId, poolId), "Failed to create a new code"),
-
-    getPoolRequests: async (userId: string, poolId: string, status?: JoinRequestStatus) =>
-      (await unwrap(api.getPoolJoinRequests(userId, poolId, status), "Failed to load requests")) ?? [],
-
-    approveRequest: (userId: string, requestId: string) =>
-      unwrap(api.approveJoinRequest(userId, requestId), "Failed to approve"),
-
-    rejectRequest: (userId: string, requestId: string, reason?: string) =>
-      unwrap(api.rejectJoinRequest(userId, requestId, reason), "Failed to reject"),
-
-    removeMember: (userId: string, poolId: string, memberUserId: string, reason?: string) =>
-      unwrap(api.removeGroupPoolMember(userId, poolId, memberUserId, reason), "Failed to remove member"),
-
-    cancelPool: (userId: string, poolId: string, reason?: string) =>
-      unwrap(api.cancelGroupPool(userId, poolId, reason), "Failed to cancel pool"),
-
-    extendPool: (userId: string, poolId: string) =>
-      unwrap(api.extendGroupPool(userId, poolId), "Failed to extend"),
-
-    setOrder: (userId: string, poolId: string, orderedUserIds: string[]) =>
-      unwrap(api.setPayoutOrder(userId, poolId, orderedUserIds), "Failed to save order"),
-
-    topUpBond: (userId: string, poolId: string, amount: number) =>
-      unwrap(api.topUpBond(userId, poolId, amount), "Failed to top up"),
-
-    proposeSwap: (userId: string, poolId: string, cycleA: number, cycleB: number) =>
-      unwrap(api.proposeSwap(userId, poolId, cycleA, cycleB), "Failed to propose swap"),
-
-    cancelSwap: (userId: string, swapId: string) =>
-      unwrap(api.cancelSwap(userId, swapId), "Failed to cancel swap"),
-
-    getPoolDetails: async (poolId: string) => {
-      const result = await api.getPoolDetails(poolId);
-      if (!result.success || !result.data) {
-        throw new ApiError(result.message || result.error || "Failed to load pool", result.error);
-      }
-      return result.data;
-    },
-
-    getPoolMembers: async (poolId: string): Promise<GroupPoolMember[]> => {
-      const result = await api.getPoolMembers(poolId);
-      return (result.data ?? []).map(normalizeMember).filter((m): m is GroupPoolMember => m !== null);
-    },
-
-    getEarnings: (userId: string) =>
-      unwrap(api.getModeratorEarnings(userId), "Failed to load earnings"),
-  }), []);
+function requireGroupPoolSuccess(result: GroupPoolEnvelope<unknown>, action: string): void {
+  if (!result.success) {
+    throw new ApiError(result.message || result.error || `Failed to ${action}`, result.error);
+  }
 }
+
+export const groupPoolService = {
+  previewGroupPool: async (userId: string, code: string): Promise<GroupPoolPreview> =>
+    requireGroupPoolData(await api.previewGroupPool(userId, code), "preview group pool"),
+
+  requestToJoinGroupPool: async (userId: string, input: GroupPoolJoinRequestInput): Promise<GroupPoolJoinRequest> =>
+    requireGroupPoolData(await api.requestToJoinGroupPool(userId, input), "request to join group pool"),
+
+  getMyGroupPoolJoinRequests: async (userId: string): Promise<GroupPoolJoinRequest[]> =>
+    requireGroupPoolData(await api.getMyGroupPoolJoinRequests(userId), "load group-pool requests"),
+
+  cancelGroupPoolJoinRequest: async (userId: string, requestId: string): Promise<void> =>
+    requireGroupPoolSuccess(await api.cancelGroupPoolJoinRequest(userId, requestId), "cancel group-pool request"),
+
+  completeGroupPoolJoin: async (userId: string, requestId: string): Promise<{ status: "JOINED" }> =>
+    requireGroupPoolData(await api.completeGroupPoolJoin(userId, requestId), "complete group-pool join"),
+
+  acceptGroupPoolPayoutOrder: async (userId: string, poolId: string): Promise<void> =>
+    requireGroupPoolSuccess(await api.acceptGroupPoolPayoutOrder(userId, poolId), "accept payout order"),
+
+  relockGroupPoolReserve: async (userId: string, poolId: string, amount: number): Promise<RelockGroupPoolReserveResult> =>
+    requireGroupPoolData(await api.relockGroupPoolReserve(userId, poolId, amount), "relock group-pool reserve"),
+
+  getMyGroupPoolDebts: async (userId: string): Promise<MyGroupPoolDebts> =>
+    requireGroupPoolData(await api.getMyGroupPoolDebts(userId), "load group-pool debt"),
+
+  repayMyGroupPoolDebt: async (userId: string, poolId?: string): Promise<RepayGroupPoolDebtResult> =>
+    requireGroupPoolData(await api.repayMyGroupPoolDebt(userId, poolId), "repay group-pool debt"),
+
+  getGroupPoolTransparency: async (userId: string, poolId: string): Promise<GroupPoolTransparency> =>
+    requireGroupPoolData(await api.getGroupPoolTransparency(userId, poolId), "load group-pool transparency"),
+
+  getGroupPoolSwaps: async (userId: string, poolId: string): Promise<GroupPoolSwap[]> =>
+    requireGroupPoolData(await api.getGroupPoolSwaps(userId, poolId), "load group-pool swaps"),
+
+  proposeGroupPoolSwap: async (userId: string, poolId: string, cycleA: number, cycleB: number): Promise<GroupPoolSwap> =>
+    requireGroupPoolData(await api.proposeGroupPoolSwap(userId, poolId, cycleA, cycleB), "propose group-pool swap"),
+
+  acceptGroupPoolSwap: async (userId: string, swapId: string): Promise<{ status: "PENDING" | "ACCEPTED" }> =>
+    requireGroupPoolData(await api.acceptGroupPoolSwap(userId, swapId), "accept group-pool swap"),
+
+  declineGroupPoolSwap: async (userId: string, swapId: string): Promise<{ status: "REJECTED" }> =>
+    requireGroupPoolData(await api.declineGroupPoolSwap(userId, swapId), "decline group-pool swap"),
+
+  cancelGroupPoolSwap: async (userId: string, swapId: string): Promise<void> =>
+    requireGroupPoolSuccess(await api.cancelGroupPoolSwap(userId, swapId), "cancel group-pool swap"),
+
+  getModeratorApplicationStatus: async (userId: string): Promise<ModeratorApplicationStatus> =>
+    requireGroupPoolData(await api.getModeratorApplicationStatus(userId), "load moderator application status"),
+
+  getModeratedGroupPools: async (userId: string): Promise<ModeratedGroupPoolOverview[]> =>
+    requireGroupPoolData(await api.getModeratedGroupPools(userId), "load moderated group pools"),
+
+  getModeratorEarnings: async (userId: string): Promise<ModeratorEarningsOverview> =>
+    requireGroupPoolData(await api.getModeratorEarnings(userId), "load moderator earnings"),
+};

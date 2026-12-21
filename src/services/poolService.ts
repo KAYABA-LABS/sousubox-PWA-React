@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { backendFetch } from "@/lib/backend-fetch";
 import {
   api,
   ApiError,
@@ -23,6 +24,11 @@ export function usePoolService() {
 
     joinPool: async (userId: string, poolId: string): Promise<void> => {
       await api.joinPool(userId, poolId);
+    },
+
+    /** Leaves a pool that is still forming; the backend refuses once it has started. */
+    leavePool: async (userId: string, poolId: string): Promise<void> => {
+      await backendFetch(`/leave/${userId}/${poolId}`, { method: "DELETE" });
     },
 
     getUserPools: async (userId: string): Promise<UserPoolMembership[]> => {

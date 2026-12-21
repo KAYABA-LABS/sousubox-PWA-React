@@ -54,11 +54,31 @@ export function formatRate(value: number | null | undefined) {
   return `${Number(percent.toFixed(2))}%`;
 }
 
-/** Group pools have their own page; template pools keep `/pools/[id]?type=`. */
+/** Every pool, template or group, opens at `/pools/[id]?type=`. */
 export function poolHref(
   poolId: string,
   template: { origin?: PoolOrigin | string | null } | null | undefined,
   type: "active" | "joined"
 ) {
-  return isGroupPool(template) ? `/pools/group/${poolId}` : `/pools/${poolId}?type=${type}`;
+  void template;
+  return `/pools/${poolId}?type=${type}`;
+}
+
+// Generated template names end with their own terms ("… GH₵50/day x 20 Members"); cards and dialogs show those separately.
+const GENERATED_TERMS = /\s+GH₵[\d.,]+\/day\s+x\s+\d+\s+Members$/i;
+
+/** The pool name without the contribution and member count a template name carries as a suffix. */
+export function shortPoolName(name: string) {
+  const trimmed = name.replace(GENERATED_TERMS, "").trim();
+  return trimmed || name;
+}
+
+/** "a day", "a week"… for a contribution frequency. */
+export function perPeriod(frequency: string | undefined) {
+  switch (frequency?.toUpperCase()) {
+    case "WEEKLY": return "a week";
+    case "BI_WEEKLY": return "every two weeks";
+    case "MONTHLY": return "a month";
+    default: return "a day";
+  }
 }

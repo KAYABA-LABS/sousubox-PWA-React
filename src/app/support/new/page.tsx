@@ -1,226 +1,236 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { toast } from "sonner";
+import { Suspense, useEffect, useState } from "react";
+import { AlertCircle, ArrowUpRight, LoaderCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { useDatabaseUserId } from "@/hooks/use-database-user-id";
-import { useSupportService } from "@/services/supportService";
-import { useGroupPoolService } from "@/services/groupPoolService";
-import { api, type SupportTicketCategory } from "@/lib/api";
-import { groupPoolsEnabled } from "@/lib/featureFlags";
-import { resolveGroupPoolError } from "@/lib/groupPoolErrors";
-import { track } from "@/lib/analytics";
-import { cn } from "@/lib/utils";
-import {
-  categoryNeedsPool,
-  categoryOffersPool,
-  isSupportCategory,
-  MESSAGE_MAX,
-  SUBJECT_MAX,
-  SUPPORT_CATEGORIES,
-  supportTicketHref,
-} from "@/lib/support";
-import { ConfigErrorsList } from "@/components/group-pools/PoolConfigFields";
-import { GPCard, GPFullPageLoader, GPPageHeader, GPPrimaryButton } from "@/components/group-pools/ui";
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { SupportPageHeader } from "@/components/support/SupportPageHeader";
+import { supportService, SUPPORT_CATEGORIES, SUPPORT_MESSAGE_MAX, SUPPORT_SUBJECT_MAX, type SupportTicketCategory } from "@/services/supportService";
+import { api, getApiUserId, type UserPoolMembership } from "@/lib/api";
+import { groupPoolService } from "@/services/groupPoolService";
+const CATEGORY_LABELS: Record<SupportTicketCategory, string> = {
+  GENERAL: "General question",
+  ACCOUNT: "Account",
+  PAYMENT: "Payment",
+  POOL: "Pool",
+  KYC: "Identity verification",
+  DISPUTE: "Pool dispute",
+};
 
-interface PoolOption {
-  id: string;
-  name: string;
+/** True when the value is one of the backend's ticket categories. */
+function isCategory(value: string | null): value is SupportTicketCategory {
+  return SUPPORT_CATEGORIES.some((category) => category === value);
 }
-
-const inputClass =
-  "w-full h-12 px-4 bg-white dark:bg-[#0C0F14] border border-black/10 dark:border-white/10 rounded-xl text-sm text-[#0C0F14] dark:text-white placeholder:text-gray-400 focus:outline-none focus:border-[#0D4F3C] dark:focus:border-[#156B53]";
 
 export default function NewSupportTicketPage() {
   return (
-    <Suspense fallback={<GPFullPageLoader />}>
-      <NewSupportTicket />
+    <Suspense fallback={<div className="min-h-dvh bg-sb-canvas" />}>
+      <NewSupportTicketForm />
     </Suspense>
   );
 }
 
-/** Pools the user can raise a ticket about: ones they belong to (not removed) or moderate. */
-function usePoolOptions(userId: string, ready: boolean) {
-  const groupService = useGroupPoolService();
-  const [pools, setPools] = useState<PoolOption[] | null>(null);
-  useEffect(() => {
-    if (!ready) return;
-    let cancelled = false;
-    Promise.all([
-      api.getUserPools(userId).then((r) => (r.success ? r.data ?? [] : []), () => []),
-      groupPoolsEnabled ? groupService.getModeratedPools(userId).catch(() => []) : Promise.resolve([]),
-    ]).then(([memberships, moderated]) => {
-      if (cancelled) return;
-      const byId = new Map<string, PoolOption>();
-      for (const m of memberships) {
-        if (m.memberStatus !== "REMOVED") byId.set(m.pool.id, { id: m.pool.id, name: m.pool.template?.name || "Pool" });
-      }
-      for (const p of moderated) byId.set(p.id, { id: p.id, name: p.name });
-      setPools([...byId.values()]);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [ready, userId, groupService]);
-  return pools;
-}
-
-function NewSupportTicket() {
+/** New-ticket form; ?category= and ?poolId= prefill it (e.g. "Report a problem" on a pool). */
+function NewSupportTicketForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { userId, ready } = useDatabaseUserId();
-  const service = useSupportService();
-  const pools = usePoolOptions(userId, ready);
-
-  const categoryParam = searchParams.get("category");
-  const [category, setCategory] = useState<SupportTicketCategory>(isSupportCategory(categoryParam) ? categoryParam : "GENERAL");
-  const [poolId, setPoolId] = useState(searchParams.get("poolId") ?? "");
+  const { dbUserId, isLoaded } = useCurrentUser();
+  const databaseUserId = getApiUserId(dbUserId);
+  const [category, setCategory] = useState<SupportTicketCategory>(() => {
+    const prefill = searchParams.get("category");
+    return isCategory(prefill) ? prefill : "GENERAL";
+  });
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
-  const [errors, setErrors] = useState<string[]>([]);
-  const [sending, setSending] = useState(false);
+  const [poolId, setPoolId] = useState(() => searchParams.get("poolId") ?? "");
+  const [pools, setPools] = useState<Array<{ id: string; name: string; status: string }>>([]);
+  const [poolsLoading, setPoolsLoading] = useState(false);
+  const [poolsError, setPoolsError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
 
-  const showPools = categoryOffersPool(category);
-  const needsPool = categoryNeedsPool(category);
-  const poolOptions = pools ?? [];
-  // A prefilled pool that isn't in the list yet (still loading) still shows as an option.
-  const options = poolId && !poolOptions.some((p) => p.id === poolId) ? [{ id: poolId, name: "This pool" }, ...poolOptions] : poolOptions;
-
-  const problems = [
-    !subject.trim() && "Add a subject.",
-    !message.trim() && "Describe the problem.",
-    needsPool && !poolId && "Choose the pool this dispute is about.",
-  ].filter(Boolean) as string[];
-
-  const submit = async () => {
-    if (problems.length > 0) {
-      setErrors(problems);
-      return;
-    }
-    setSending(true);
-    setErrors([]);
-    try {
-      const ticket = await service.createTicket(userId, {
-        category,
-        subject: subject.trim(),
-        message: message.trim(),
-        ...(showPools && poolId ? { poolId } : {}),
+  useEffect(() => {
+    if (!databaseUserId || category !== "DISPUTE") return;
+    const controller = new AbortController();
+    setPoolsLoading(true);
+    setPoolsError(null);
+    void Promise.all([api.getUserPools(databaseUserId), groupPoolService.getModeratedGroupPools(databaseUserId).catch(() => [])])
+      .then(([membershipResponse, moderatedPools]) => {
+        if (controller.signal.aborted) return;
+        if (!membershipResponse.success || !membershipResponse.data) {
+          throw new Error(membershipResponse.message || membershipResponse.error || "Could not load your pools.");
+        }
+        const poolOptions = new Map<string, { id: string; name: string; status: string }>();
+        for (const membership of membershipResponse.data as UserPoolMembership[]) {
+          if (membership.memberStatus !== "REMOVED") {
+            poolOptions.set(membership.pool.id, {
+              id: membership.pool.id,
+              name: membership.pool.template.name,
+              status: membership.pool.status,
+            });
+          }
+        }
+        for (const pool of moderatedPools) {
+          if (!poolOptions.has(pool.id)) {
+            poolOptions.set(pool.id, { id: pool.id, name: pool.name || "Group pool", status: pool.status });
+          }
+        }
+        const eligiblePools = Array.from(poolOptions.values()).sort((left, right) => left.name.localeCompare(right.name));
+        setPools(eligiblePools);
+        setPoolId((current) => eligiblePools.some((pool) => pool.id === current) ? current : "");
+      })
+      .catch((loadError) => {
+        if (!controller.signal.aborted) setPoolsError(loadError instanceof Error ? loadError.message : "Could not load your pools.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setPoolsLoading(false);
       });
-      track("support_ticket_created", { category });
-      toast.success("Ticket sent. Our team will reply here.");
-      router.replace(supportTicketHref(ticket.id));
+    return () => controller.abort();
+  }, [category, databaseUserId]);
+
+  const subjectLength = subject.trim().length;
+  const messageLength = message.trim().length;
+  const trimmedSubject = subject.trim();
+  const trimmedMessage = message.trim();
+  const validationError = !trimmedSubject
+    ? "Enter a subject for your request."
+    : subjectLength > SUPPORT_SUBJECT_MAX
+      ? `Subject must be ${SUPPORT_SUBJECT_MAX} characters or fewer.`
+      : !trimmedMessage
+        ? "Enter a message with details about your request."
+        : messageLength > SUPPORT_MESSAGE_MAX
+          ? `Message must be ${SUPPORT_MESSAGE_MAX} characters or fewer.`
+          : category === "DISPUTE" && !poolId
+            ? "Choose a pool for a dispute request."
+            : null;
+  const isValid = !validationError && !(category === "DISPUTE" && (poolsLoading || poolsError || pools.length === 0));
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    if (pending) return;
+    if (validationError) {
+      setError(validationError);
       return;
-    } catch (err) {
-      const error = resolveGroupPoolError(err);
-      if (error.code === "POOL_NOT_FOUND") {
-        setErrors(["You can only report a problem with a pool you belong to or moderate."]);
-      } else if (error.treatment === "inline") {
-        setErrors(error.details?.length ? error.details : [error.message]);
-      } else {
-        toast.error(error.message);
-      }
     }
-    setSending(false);
-  };
+    if (!databaseUserId) {
+      setError("Your account ID is not available. Sign in again before sending a request.");
+      return;
+    }
+    setPending(true);
+    try {
+      const ticket = await supportService.createTicket(databaseUserId, {
+        category,
+        subject: trimmedSubject,
+        message: trimmedMessage,
+        ...(category === "DISPUTE" ? { poolId } : {}),
+      });
+      router.push(`/support/${encodeURIComponent(ticket.id)}`);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Could not create your support request.");
+    } finally {
+      setPending(false);
+    }
+  }
 
   return (
-    <main id="main-content" role="main" className="min-h-screen bg-[#FBF6EF] dark:bg-[#0C0F14] flex flex-col pb-24 font-sans">
-      <GPPageHeader eyebrow="Support" title="New ticket" onBack={() => router.back()} />
-      <div className="flex-1 px-5 max-w-xl mx-auto w-full space-y-4">
-        <ConfigErrorsList messages={errors} />
+    <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 sm:px-6 lg:px-9 lg:py-8">
+      <SupportPageHeader
+        title="New support request"
+        description="Tell us what you need help with. Your request will appear in your support inbox after it is submitted."
+        backHref="/support"
+      />
 
-        <GPCard className="space-y-4">
-          <fieldset className="space-y-2">
-            <legend className="block text-xs font-bold text-[#0C0F14] dark:text-white mb-1.5">What&apos;s it about?</legend>
-            {SUPPORT_CATEGORIES.map((option) => (
-              <label
-                key={option.value}
-                className={cn(
-                  "flex items-start gap-3 rounded-xl border p-3 cursor-pointer",
-                  category === option.value
-                    ? "border-[#0D4F3C] bg-[#0D4F3C]/5 dark:border-[#156B53] dark:bg-[#156B53]/10"
-                    : "border-black/10 dark:border-white/10"
-                )}
-              >
-                <input
-                  type="radio"
-                  name="category"
-                  value={option.value}
-                  checked={category === option.value}
-                  onChange={() => setCategory(option.value)}
-                  className="mt-1 accent-[#0D4F3C]"
-                />
-                <span>
-                  <span className="block text-sm font-semibold text-[#0C0F14] dark:text-white">{option.label}</span>
-                  <span className="block text-xs text-gray-500 dark:text-gray-400">{option.hint}</span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
+      <form onSubmit={handleSubmit} noValidate className="space-y-6 rounded-sb-card border border-sb-line bg-sb-surface p-5 sm:p-7">
+        <div className="space-y-2">
+          <label htmlFor="support-category" className="text-sm font-semibold text-sb-ink">What is this about?</label>
+          <select
+            id="support-category"
+            value={category}
+            onChange={(event) => { setCategory(event.target.value as SupportTicketCategory); setError(null); }}
+            disabled={pending}
+            className="h-11 w-full rounded-md border border-input bg-sb-surface px-3 text-sm text-sb-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sb-brand-500 disabled:opacity-60"
+          >
+            {SUPPORT_CATEGORIES.map((value) => <option key={value} value={value}>{CATEGORY_LABELS[value]}</option>)}
+          </select>
+        </div>
 
-          {showPools && (
-            <div className="space-y-1.5">
-              <label htmlFor="ticket-pool" className="block text-xs font-bold text-[#0C0F14] dark:text-white">
-                Pool{needsPool ? "" : " (optional)"}
-              </label>
+        {category === "DISPUTE" && (
+          <div className="space-y-2">
+            <label htmlFor="support-pool" className="text-sm font-semibold text-sb-ink">Pool</label>
+            {poolsLoading ? (
+              <p role="status" className="flex items-center gap-2 text-sm text-sb-ink-2"><LoaderCircle aria-hidden="true" className="size-4 animate-spin" />Loading your pools…</p>
+            ) : poolsError ? (
+              <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{poolsError}</div>
+            ) : pools.length === 0 ? (
+              <p className="rounded-md border border-sb-line bg-sb-canvas p-3 text-sm leading-6 text-sb-ink-2">A dispute request needs a pool you belong to or moderate. No eligible pools were returned for your account.</p>
+            ) : (
               <select
-                id="ticket-pool"
+                id="support-pool"
                 value={poolId}
-                onChange={(e) => setPoolId(e.target.value)}
-                disabled={pools === null && !poolId}
-                className={inputClass}
+                onChange={(event) => { setPoolId(event.target.value); setError(null); }}
+                disabled={pending}
+                required
+                className="h-11 w-full rounded-md border border-input bg-sb-surface px-3 text-sm text-sb-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sb-brand-500 disabled:opacity-60"
               >
-                <option value="">{pools === null ? "Loading your pools…" : "Choose a pool"}</option>
-                {options.map((pool) => (
-                  <option key={pool.id} value={pool.id}>
-                    {pool.name}
-                  </option>
-                ))}
+                <option value="">Choose a pool</option>
+                {pools.map((pool) => <option key={pool.id} value={pool.id}>{pool.name} · {pool.status.toLowerCase()}</option>)}
               </select>
-              {pools !== null && options.length === 0 && (
-                <p className="text-[11px] text-gray-500 dark:text-gray-400">You&apos;re not in any pools yet.</p>
-              )}
-            </div>
-          )}
-
-          <div className="space-y-1.5">
-            <label htmlFor="ticket-subject" className="block text-xs font-bold text-[#0C0F14] dark:text-white">
-              Subject
-            </label>
-            <input
-              id="ticket-subject"
-              value={subject}
-              maxLength={SUBJECT_MAX}
-              onChange={(e) => setSubject(e.target.value)}
-              placeholder="e.g. My contribution wasn't recorded"
-              className={inputClass}
-            />
+            )}
+            <p className="text-xs leading-5 text-sb-ink-2">You can only open a dispute for a pool you belong to or moderate.</p>
           </div>
+        )}
 
-          <div className="space-y-1.5">
-            <label htmlFor="ticket-message" className="block text-xs font-bold text-[#0C0F14] dark:text-white">
-              Message
-            </label>
-            <Textarea
-              id="ticket-message"
-              value={message}
-              maxLength={MESSAGE_MAX}
-              onChange={(e) => setMessage(e.target.value)}
-              rows={6}
-              placeholder="What happened, and when?"
-              className="rounded-xl bg-white dark:bg-[#0C0F14] border-black/10 dark:border-white/10 text-[#0C0F14] dark:text-white"
-            />
-            <p className="text-[10px] text-gray-400 text-right">
-              {message.length}/{MESSAGE_MAX}
-            </p>
+        <div className="space-y-2">
+          <label htmlFor="support-subject" className="text-sm font-semibold text-sb-ink">Subject</label>
+          <Input
+            id="support-subject"
+            value={subject}
+            onChange={(event) => { setSubject(event.target.value); setError(null); }}
+            maxLength={SUPPORT_SUBJECT_MAX + 1}
+            required
+            disabled={pending}
+            aria-describedby="subject-count"
+            placeholder="A short summary"
+            className="h-11"
+          />
+          <p id="subject-count" className="text-right text-xs text-sb-ink-2">{subjectLength}/{SUPPORT_SUBJECT_MAX}</p>
+        </div>
+
+        <div className="space-y-2">
+          <label htmlFor="support-message" className="text-sm font-semibold text-sb-ink">Message</label>
+          <Textarea
+            id="support-message"
+            value={message}
+            onChange={(event) => { setMessage(event.target.value); setError(null); }}
+            maxLength={SUPPORT_MESSAGE_MAX + 1}
+            required
+            disabled={pending}
+            rows={7}
+            aria-describedby="message-count"
+            placeholder="Include the details that will help us understand your request."
+            className="min-h-40 resize-y"
+          />
+          <p id="message-count" className="text-right text-xs text-sb-ink-2">{messageLength}/{SUPPORT_MESSAGE_MAX}</p>
+        </div>
+
+        {error && (
+          <div role="alert" className="flex items-start gap-2 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm leading-6 text-rose-800">
+            <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />{error}
           </div>
-        </GPCard>
+        )}
 
-        <GPPrimaryButton loading={sending} onClick={submit}>
-          Send ticket
-        </GPPrimaryButton>
-      </div>
-    </main>
+        <div className="flex flex-col-reverse gap-3 border-t border-sb-line pt-5 sm:flex-row sm:justify-end">
+          <Button variant="outline" asChild disabled={pending}><Link href="/support">Cancel</Link></Button>
+          <Button type="submit" disabled={!isLoaded || pending || !isValid}>
+            {pending ? <><LoaderCircle aria-hidden="true" className="animate-spin" />Submitting…</> : <>Submit request<ArrowUpRight aria-hidden="true" /></>}
+          </Button>
+        </div>
+      </form>
+    </div>
   );
 }

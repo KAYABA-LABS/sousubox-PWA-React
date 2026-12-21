@@ -4,7 +4,7 @@ import type {
   ActivePoolPayoutEntry,
   PayoutStatus,
   PoolMemberRef,
-  PoolTransparency,
+  GroupPoolTransparency,
 } from "@/lib/api";
 
 /** "uncovered": a defaulted member's day the group pool's guarantee couldn't cover yet. */
@@ -74,6 +74,23 @@ export function currentCycleMemberStatuses(details: ActivePoolDetails, cycleDays
   );
 }
 
+export interface MemberContributionProgress {
+  paid: number;
+  total: number;
+}
+
+/** Paid and total contribution counts per member across the whole pool schedule (daily, weekly or monthly). */
+export function memberContributionProgress(details: ActivePoolDetails): Map<string, MemberContributionProgress> {
+  const progress = new Map<string, MemberContributionProgress>();
+  for (const entry of details.contributionTimeline) {
+    const current = progress.get(entry.user.id) ?? { paid: 0, total: 0 };
+    current.total += 1;
+    if (entry.completed) current.paid += 1;
+    progress.set(entry.user.id, current);
+  }
+  return progress;
+}
+
 export interface CompletedCycleGroup {
   cycleNumber: number;
   members: MemberCycleStatus[];
@@ -108,7 +125,7 @@ export function groupCompletedCycles(details: ActivePoolDetails, cycleDays?: num
  * Per-cycle payout status for group pools. `payoutTimeline[].completed` is
  * false for held payouts, so HOLD/FAILED come from the transparency timeline.
  */
-export function payoutStatusMap(transparency: Pick<PoolTransparency, "payoutTimeline"> | null | undefined) {
+export function payoutStatusMap(transparency: Pick<GroupPoolTransparency, "payoutTimeline"> | null | undefined) {
   return new Map<number, PayoutStatus>((transparency?.payoutTimeline ?? []).map((p) => [p.cycleNumber, p.status]));
 }
 

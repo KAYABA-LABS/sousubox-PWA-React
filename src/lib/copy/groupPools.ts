@@ -1,4 +1,4 @@
-import { formatGhs } from "@/lib/pool-format";
+import { formatGHS as formatGhs } from "@/lib/format";
 
 /** User-facing strings for group pools (plan §9). */
 export const groupPoolCopy = {

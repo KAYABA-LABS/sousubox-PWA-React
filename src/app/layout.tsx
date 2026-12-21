@@ -1,20 +1,17 @@
 import type { Metadata, Viewport } from "next";
-import { Ubuntu } from "next/font/google";
+import { Inter } from "next/font/google";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { ClerkProvider } from "@clerk/nextjs";
 import { AuthTokenProvider } from "@/components/AuthTokenProvider";
 import { SWRegistration } from "@/components/SWRegistration";
 import { ThemeProvider } from "@/context/ThemeContext";
+import { ReducedMotionProvider } from "@/components/motion/ReducedMotionProvider";
 import { Toaster } from "@/components/ui/sonner";
-import { ModeratorPing } from "@/hooks/use-moderator-ping";
-import { groupPoolsEnabled } from "@/lib/featureFlags";
 import "./Index.css";
 
-const ubuntu = Ubuntu({
-  variable: "--font-ubuntu",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
-  weight: ["300", "400", "500", "700"],
-  style: ["normal", "italic"],
   display: "swap",
 });
 
@@ -33,17 +30,11 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
-  themeColor: "#FAFAFA",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F7F8F6" },
+    { media: "(prefers-color-scheme: dark)", color: "#0A0F0C" },
+  ],
 };
-
-const devBypass = process.env.NEXT_PUBLIC_DEV_BYPASS === "true";
-
-if (devBypass && typeof window === "undefined") {
-  // Server-side: log that bypass is active
-  console.log("[DEV] Clerk authentication bypassed");
-}
 
 export default function RootLayout({
   children,
@@ -54,24 +45,21 @@ export default function RootLayout({
     <ThemeProvider>
       <html lang="en" suppressHydrationWarning>
         <body
-          className={`${ubuntu.variable} antialiased`}
+          className={`${inter.variable} antialiased`}
         >
           <a href="#main-content" className="skip-link">
             Skip to main content
           </a>
           <div id="app-root">
-            {children}
+            <ReducedMotionProvider>{children}</ReducedMotionProvider>
           </div>
           <Toaster position="top-center" />
-          {groupPoolsEnabled && <ModeratorPing />}
           <SWRegistration />
           <SpeedInsights />
         </body>
       </html>
     </ThemeProvider>
   );
-
-  // if (devBypass) return content;
 
   return (
     <ClerkProvider>
