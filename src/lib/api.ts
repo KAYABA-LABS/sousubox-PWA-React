@@ -27,6 +27,37 @@ export function resetApiUserIdGetter() {
   apiUserIdGetter = devBypassUserId;
 }
 
+/** Codes the backend returns once AUTH_ENFORCED=true (Business decision F1). */
+export const UNAUTHENTICATED = "UNAUTHENTICATED";
+export const FORBIDDEN_USER_MISMATCH = "FORBIDDEN_USER_MISMATCH";
+
+export interface AuthErrorEvent {
+  code: typeof UNAUTHENTICATED | typeof FORBIDDEN_USER_MISMATCH;
+  status: number;
+  /** Whether the failed request carried a Bearer token (no token = the session wasn't ready yet). */
+  hadToken: boolean;
+}
+
+let authErrorHandler: ((event: AuthErrorEvent) => void) | null = null;
+
+/** Global handling for 401 UNAUTHENTICATED (re-auth) and 403 FORBIDDEN_USER_MISMATCH (generic error). */
+export function setAuthErrorHandler(handler: ((event: AuthErrorEvent) => void) | null) {
+  authErrorHandler = handler;
+}
+
+function reportAuthError(status: number, code: string | undefined, hadToken: boolean) {
+  if (status === 401 && (code === UNAUTHENTICATED || !code)) {
+    authErrorHandler?.({ code: UNAUTHENTICATED, status, hadToken });
+  } else if (status === 403 && code === FORBIDDEN_USER_MISMATCH) {
+    authErrorHandler?.({ code: FORBIDDEN_USER_MISMATCH, status, hadToken });
+  }
+}
+
+/**
+ * Every `:userId` in a path must be the signed-in user (F1). The getter reads the Clerk session's
+ * database id; the argument is only a fallback for dev mode, and callers pass the same id
+ * (`useDatabaseUserId`), never one from a route param.
+ */
 function resolveUserId(userId: string) {
   return apiUserIdGetter?.() || userId;
 }
@@ -37,11 +68,29 @@ export function getApiUserId(fallback?: string | null): string | null {
 
 export class ApiError extends Error {
   code?: string;
-  constructor(message: string, code?: string) {
+  /** HTTP status; 0 when the error was raised from a 2xx `success: false` envelope. */
+  status: number;
+  details?: string[];
+  data?: unknown;
+  constructor(
+    message: string,
+    code?: string,
+    extra: { status?: number; details?: string[]; data?: unknown } = {}
+  ) {
     super(message);
     this.name = "ApiError";
     this.code = code;
+    this.status = extra.status ?? 0;
+    this.details = extra.details;
+    this.data = extra.data;
   }
+}
+
+function normalizeDetails(details: unknown): string[] | undefined {
+  if (details == null) return undefined;
+  if (Array.isArray(details)) return details.map((d) => (typeof d === "string" ? d : JSON.stringify(d)));
+  if (typeof details === "string") return [details];
+  return [JSON.stringify(details)];
 }
 
 async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -60,12 +109,98 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    const details = body.details ?? body.errors;
-    const message = body.message || body.error || `API error ${res.status}`;
-    throw new ApiError(details ? `${message}: ${typeof details === "string" ? details : JSON.stringify(details)}` : message, body.error);
+    // Notifications use `code`; the rest of the API uses `error`.
+    const code: string | undefined = body.error || body.code;
+    reportAuthError(res.status, code, !!token);
+    const message = body.message || code || `API error ${res.status}`;
+    throw new ApiError(message, code, {
+      status: res.status,
+      details: normalizeDetails(body.details ?? body.errors),
+      data: body.data,
+    });
   }
 
   return res.json();
+}
+
+/** Client-made codes for upload failures that never reach the backend's error envelope. */
+export const NETWORK_ERROR = "NETWORK";
+export const UPLOAD_ABORTED = "ABORTED";
+export const PAYLOAD_TOO_LARGE = "PAYLOAD_TOO_LARGE";
+
+export interface UploadOptions {
+  /** Called with 0–1 as the request body is sent. */
+  onProgress?: (fraction: number) => void;
+  signal?: AbortSignal;
+}
+
+/**
+ * Multipart POST with upload progress. Uses XHR because fetch can't report
+ * upload progress. Errors are thrown as `ApiError`, like `apiFetch`.
+ */
+export async function apiUpload<T>(path: string, form: FormData, opts: UploadOptions = {}): Promise<T> {
+  const token = authTokenGetter ? await authTokenGetter() : null;
+
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${API_BASE}${path}`);
+    // No Content-Type: the browser adds the multipart boundary.
+    if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) opts.onProgress?.(event.loaded / event.total);
+    };
+
+    const onAbort = () => xhr.abort();
+    opts.signal?.addEventListener("abort", onAbort, { once: true });
+    const done = () => opts.signal?.removeEventListener("abort", onAbort);
+
+    xhr.onload = () => {
+      done();
+      let body: Record<string, unknown> | null = null;
+      try {
+        body = JSON.parse(xhr.responseText);
+      } catch {
+        body = null;
+      }
+      if (xhr.status >= 200 && xhr.status < 300 && body) {
+        resolve(body as T);
+        return;
+      }
+      if (xhr.status === 401 || xhr.status === 403) {
+        reportAuthError(xhr.status, (body?.error ?? body?.code) as string | undefined, !!token);
+      }
+      if (!body) {
+        // Proxies answer oversize bodies with HTML, not the backend envelope.
+        const code = xhr.status === 413 ? PAYLOAD_TOO_LARGE : undefined;
+        reject(new ApiError(`API error ${xhr.status}`, code, { status: xhr.status }));
+        return;
+      }
+      const message = (body.message as string) || (body.error as string) || `API error ${xhr.status}`;
+      reject(
+        new ApiError(message, body.error as string | undefined, {
+          status: xhr.status,
+          details: normalizeDetails(body.details ?? body.errors),
+          data: body.data,
+        })
+      );
+    };
+    xhr.onerror = () => {
+      done();
+      reject(new ApiError("Network error", NETWORK_ERROR, { status: 0 }));
+    };
+    xhr.onabort = () => {
+      done();
+      reject(new ApiError("Upload cancelled", UPLOAD_ABORTED, { status: 0 }));
+    };
+
+    if (opts.signal?.aborted) {
+      done();
+      reject(new ApiError("Upload cancelled", UPLOAD_ABORTED, { status: 0 }));
+      return;
+    }
+    xhr.send(form);
+  });
 }
 
 export interface BackendEnvelope<T> {
@@ -245,7 +380,8 @@ export interface DiscoverPoolTemplate {
   id: string;
   maxMembers: number;
   name: string;
-  tier: string;
+  tier: string | null;
+  origin?: PoolOrigin;
 }
 
 export interface DiscoverPool {
@@ -280,7 +416,7 @@ export interface UserPoolMembership {
     currentMemberCount: number;
     maxMembers: number;
     nextContributionDue: string | null;
-    template: { name: string; tier: string; description: string };
+    template: { name: string; tier: string | null; description: string; origin?: PoolOrigin };
   };
 }
 
@@ -296,13 +432,14 @@ export interface PoolMemberRef {
 
 export interface ActivePoolListItem {
   id: string;
-  status: string;
   currentCycle: number;
   totalCycles: number;
   contributionAmount: number;
   nextContributionDue: string | null;
   contributionStatus: string;
-  template: { name: string; tier: string };
+  /** ACTIVE or PAUSED */
+  status?: GroupPoolStatus | string;
+  template: { name: string; tier: string | null; origin?: PoolOrigin };
 }
 
 export interface ActivePoolPayoutEntry {
@@ -311,6 +448,11 @@ export interface ActivePoolPayoutEntry {
   amount: number;
   completed: boolean;
   projected: boolean;
+  /**
+   * Part of this payout that repaid the recipient's debt (A1, `pool.payout_completed.debtDeducted`).
+   * Not returned by the payout read APIs yet; rendered when present.
+   */
+  debtDeducted?: number;
 }
 
 /** One contribution due from one member on one day of the pool schedule. */
@@ -320,7 +462,7 @@ export interface ActivePoolContributionEntry {
   dueDate: string | null;
   user: PoolMemberRef;
   amount: number;
-  cycleStatus: string;
+  cycleStatus: CycleStatus | string;
   completed: boolean;
   isMine: boolean;
   prepaid: boolean;
@@ -339,8 +481,10 @@ export interface UserRecentContribution {
 export interface ActivePoolDetails {
   id: string;
   nickname: string;
-  tier: string;
+  tier: string | null;
   status: string;
+  pausedAt?: string | null;
+  pauseReason?: string | null;
   healthLabel: "ON_TRACK" | "AT_RISK";
   currentCycle: number;
   totalCycles: number;
@@ -355,6 +499,16 @@ export interface ActivePoolDetails {
   myContribution: { amount: number; isEarly: boolean; status: string; paidThisCycle: boolean } | null;
   payoutTimeline: ActivePoolPayoutEntry[];
   contributionTimeline: ActivePoolContributionEntry[];
+  /** The signed-in member's own standing in this pool. */
+  memberRisk?: {
+    /** ACTIVE, DEFAULTED, … A DEFAULTED member's payout slot has moved to the end of the order. */
+    status: string;
+    securityReserve: number;
+    contributionLifeline: number;
+    amountOwedBalance: number;
+    /** amountOwedBalance × 1.125 (DR-04). */
+    redemptionAmountDue: number;
+  };
 }
 
 // ── Pools: Joined tab ────────────────────────────────────────────────────────
@@ -362,7 +516,8 @@ export interface ActivePoolDetails {
 export interface JoinedPoolTemplate {
   id: string;
   name: string;
-  tier: string;
+  tier: string | null;
+  origin?: PoolOrigin;
   contributionAmount: number;
   frequency: string;
   maxMembers: number;
@@ -404,7 +559,8 @@ export interface JoinedPoolDetails {
 export interface AvailablePoolTemplate {
   id: string;
   name: string;
-  tier: string;
+  tier: string | null;
+  origin?: PoolOrigin;
   contributionAmount: number;
   joinAmount: number;
   joiningFee: number;
@@ -439,6 +595,154 @@ export interface PoolDetailsEnvelope<T> {
   data?: T;
   error?: string;
   message?: string;
+}
+
+// ── Group Pools ──────────────────────────────────────────────────────────────
+
+// TODO(B7): confirm the backend's exact `origin` enum values.
+export type PoolOrigin = "TEMPLATE" | "GROUP";
+export type PayoutStatus = "PENDING" | "COMPLETED" | "HOLD" | "FAILED";
+export type CycleStatus = "PENDING" | "COMPLETED_EARLY" | "COMPLETED_ON_TIME" | "COMPLETED_LATE" | "MISSED" | "UNCOVERED";
+
+/** `GET /:poolId/details` — the fields group pools added (spec §3.2); other fields vary. */
+export interface PoolDetailsResponse {
+  id: string;
+  status: string;
+  origin?: PoolOrigin;
+  name?: string;
+  description?: string | null;
+  rulesText?: string | null;
+  moderatorId?: string | null;
+  contributionAmount?: number;
+  joinAmount?: number;
+  securityReserve?: number;
+  joiningFee?: number;
+  managementFeePercent?: number;
+  latePenaltyRate?: number;
+  contributionLifelines?: number;
+  /** Days per cycle (group pools); contributions are daily. */
+  payoutIntervalDays?: number;
+  pausedAt?: string | null;
+  pauseReason?: string | null;
+  /** MANUAL pools that are full but waiting on holdouts (GP-44). Not returned by the API yet; read when present. */
+  orderAcceptanceDeadline?: string | null;
+  /** Full PoolMember rows (with `user`) for ACTIVE and COMPLETED members. */
+  members?: PoolDetailsMember[];
+  [key: string]: unknown;
+}
+
+/** A member row from `GET /:poolId/details`. Only the fields this client reads are typed. */
+export interface PoolDetailsMember {
+  userId: string;
+  status: string;
+  securityReserve?: number;
+  contributionLifeline?: number;
+  /** Set on the first default and never cleared (GP-07); with status ACTIVE it means "reinstated". */
+  everDefaultedAt?: string | null;
+  user?: PoolMemberRef & { tier?: string | null };
+  [key: string]: unknown;
+}
+
+export type SupportTicketCategory = "GENERAL" | "ACCOUNT" | "PAYMENT" | "POOL" | "KYC" | "DISPUTE";
+export type SupportTicketStatus = "OPEN" | "AWAITING_USER" | "RESOLVED" | "CLOSED";
+
+export interface SupportTicket {
+  id: string;
+  userId: string;
+  category: SupportTicketCategory;
+  subject: string;
+  status: SupportTicketStatus;
+  poolId: string | null;
+  disputeId: string | null;
+  resolvedAt: string | null;
+  lastMessageAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SupportTicketMessage {
+  id: string;
+  ticketId: string;
+  senderId: string;
+  senderRole: "USER" | "ADMIN" | (string & {});
+  content: string;
+  createdAt: string;
+}
+
+export interface SupportTicketWithMessages extends SupportTicket {
+  messages: SupportTicketMessage[];
+}
+
+export interface CreateSupportTicketBody {
+  category: SupportTicketCategory;
+  /** ≤ 120 characters. */
+  subject: string;
+  /** ≤ 4000 characters. */
+  message: string;
+  /** Required for DISPUTE: a pool the user belongs to or moderates. */
+  poolId?: string;
+}
+
+// ── Notifications (OP-03) ────────────────────────────────────────────────────
+
+export type NotificationCategory =
+  | "SYSTEM"
+  | "ACCOUNT"
+  | "TRANSACTION"
+  | "POOL"
+  | "CONTRIBUTION"
+  | "PAYOUT"
+  | "DISPUTE"
+  | "SECURITY"
+  | "SOCIAL";
+
+/** Where tapping the notification goes. A destination, never an action. */
+export type NotificationTarget =
+  | "WALLET"
+  | "PROFILE"
+  | "KYC"
+  | "FUNDING_SOURCES"
+  | "POOL"
+  | "GROUP_POOL"
+  | "GROUP_POOL_REQUESTS"
+  | "GROUP_POOL_ORDER"
+  | "GROUP_POOL_SWAPS"
+  | "GROUP_POOL_DEBTS"
+  | "MODERATOR_POOL"
+  | "MODERATOR_STATUS"
+  | "MODERATOR_EARNINGS"
+  | "POOL_DEBT"
+  | "REFERRALS"
+  | "FOLLOWERS"
+  | "NOTIFICATIONS"
+  | "SUPPORT_TICKET";
+
+export interface AppNotification {
+  id: string;
+  title: string;
+  message: string;
+  category: NotificationCategory | (string & {});
+  priority: string;
+  isRead: boolean;
+  readAt: string | null;
+  createdAt: string;
+  eventType: string | null;
+  /** Stable template key, e.g. "pool.paused" or "support.ticket_replied". */
+  templateKey: string | null;
+  action: { label: string; target: NotificationTarget | (string & {}); params: Record<string, string> } | null;
+  entity: { type: string; id: string } | null;
+}
+
+export interface NotificationPage {
+  items: AppNotification[];
+  pageInfo: { limit: number; hasMore: boolean; nextCursor: string | null };
+}
+
+export interface NotificationListQuery {
+  limit?: number;
+  cursor?: string;
+  status?: "all" | "unread" | "read";
+  category?: NotificationCategory;
 }
 
 // ── Savings ───────────────────────────────────────────────────────────────────
@@ -516,6 +820,19 @@ export interface MomoChargeStatusResult {
   display_text?: string;
   credited: boolean;
 }
+
+// ── API Methods ───────────────────────────────────────────────────────────────
+
+/** Envelope used by the support-ticket routes. */
+export interface GroupEnvelope<T> {
+  success: boolean;
+  data?: T;
+  error?: string;
+  message?: string;
+  details?: string[];
+}
+
+// ── Group pools and moderators ───────────────────────────────────────────────
 
 export type GroupPoolStatus = "FORMING" | "ACTIVE" | "COMPLETED" | "CANCELLED" | "DISPUTED" | "ARCHIVED" | "PAUSED";
 export type GroupPoolJoinRequestStatus = "PENDING" | "APPROVED" | "AWAITING_FUNDS" | "JOINED" | "REJECTED" | "CANCELLED" | "EXPIRED";
@@ -772,7 +1089,6 @@ async function groupPoolFetch<T>(path: string, options?: RequestInit): Promise<G
 }
 
 // ── API Methods ───────────────────────────────────────────────────────────────
-
 export const api = {
   // User
   registerUser: (data: {
@@ -856,6 +1172,10 @@ export const api = {
   discoverPools: (userId: string) =>
     apiFetch<BackendEnvelope<DiscoverPool[]>>(`/getUserAvailablePoolsList/${resolveUserId(userId)}`),
 
+  /** Repays all platform debt at owed × 1.125 (DR-04). INSUFFICIENT_FUNDS carries `{ amountOwedBalance, redemptionAmountDue }`. */
+  redeemDebt: (userId: string) =>
+    apiFetch<BackendEnvelope<Record<string, unknown>>>(`/redeemDebt/${resolveUserId(userId)}`, { method: "POST" }),
+
   joinPool: (userId: string, poolId: string) =>
     apiFetch<BackendEnvelope<void>>(`/joinPool/${resolveUserId(userId)}/${poolId}`, { method: "POST" }),
 
@@ -863,7 +1183,11 @@ export const api = {
     apiFetch<BackendEnvelope<UserPoolMembership[]>>(`/getUserPools/${resolveUserId(userId)}`),
 
   getPoolDetails: (poolId: string) =>
-    apiFetch<BackendEnvelope<Record<string, unknown>>>(`/${poolId}/details`),
+    apiFetch<BackendEnvelope<PoolDetailsResponse>>(`/${poolId}/details`),
+
+  /** Existing endpoint; members with `role`. Shape isn't documented, so callers normalise it. */
+  getPoolMembers: (poolId: string) =>
+    apiFetch<BackendEnvelope<Record<string, unknown>[]>>(`/${poolId}/members`),
 
   getActivePools: (userId: string) =>
     apiFetch<BackendEnvelope<ActivePoolListItem[]>>(`/getUserActivePoolList/${resolveUserId(userId)}`),
@@ -986,6 +1310,52 @@ export const api = {
       `/groupPools/earnings/${encodeURIComponent(resolveUserId(userId))}`,
     ),
 
+  // Support tickets (MM-07)
+  createSupportTicket: (userId: string, body: CreateSupportTicketBody) =>
+    apiFetch<GroupEnvelope<SupportTicketWithMessages>>(`/users/${resolveUserId(userId)}/support-tickets`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  listSupportTickets: (userId: string) =>
+    apiFetch<GroupEnvelope<SupportTicket[]>>(`/users/${resolveUserId(userId)}/support-tickets`),
+
+  getSupportTicket: (userId: string, ticketId: string) =>
+    apiFetch<GroupEnvelope<SupportTicketWithMessages>>(
+      `/users/${resolveUserId(userId)}/support-tickets/${encodeURIComponent(ticketId)}`
+    ),
+
+  replyToSupportTicket: (userId: string, ticketId: string, body: { message: string }) =>
+    apiFetch<GroupEnvelope<SupportTicketMessage>>(
+      `/users/${resolveUserId(userId)}/support-tickets/${encodeURIComponent(ticketId)}/messages`,
+      { method: "POST", body: JSON.stringify(body) }
+    ),
+
+  // Notifications: scoped to the Clerk session on the backend, so there's no userId in the path.
+  listNotifications: (query: NotificationListQuery = {}) => {
+    const params = new URLSearchParams();
+    if (query.limit) params.set("limit", String(query.limit));
+    if (query.cursor) params.set("cursor", query.cursor);
+    if (query.status) params.set("status", query.status);
+    if (query.category) params.set("category", query.category);
+    const qs = params.toString();
+    return apiFetch<BackendEnvelope<NotificationPage>>(`/notifications${qs ? `?${qs}` : ""}`);
+  },
+
+  getUnreadNotificationCount: () =>
+    apiFetch<BackendEnvelope<{ unreadCount: number }>>("/notifications/unread-count"),
+
+  markNotificationRead: (notificationId: string) =>
+    apiFetch<BackendEnvelope<AppNotification>>(`/notifications/${encodeURIComponent(notificationId)}/read`, {
+      method: "PATCH",
+    }),
+
+  markAllNotificationsRead: (before?: string) =>
+    apiFetch<BackendEnvelope<{ updated: number }>>("/notifications/read-all", {
+      method: "PATCH",
+      body: JSON.stringify(before ? { before } : {}),
+    }),
+
   // Savings - Personal Instruments
   getSavingsInstruments: (userId: string) =>
     apiFetch<BackendEnvelope<Record<string, unknown>[]>>(`/getAllUserPersonalSavingsInstruments/${resolveUserId(userId)}`),
@@ -1052,6 +1422,19 @@ export const api = {
     apiFetch<BackendEnvelope<MomoChargeStatusResult>>(
       `/mobileMoneyPayment/${encodeURIComponent(reference)}/status?userId=${encodeURIComponent(resolveUserId(userId))}`
     ),
+
+  // Withdrawals — NOT LIVE: the backend has no /requestWithdrawal (MM-03 is still to build).
+  // The /withdraw screens are hidden behind `withdrawalsEnabled` until it is; then point this
+  // at `POST /users/:userId/withdrawals { amount }`.
+  requestWithdrawal: (userId: string, data: {
+    amount: number;
+    fundingSource: FundingSourceIdentifier;
+    metadata?: Record<string, unknown>;
+  }) =>
+    apiFetch<BackendEnvelope<Record<string, unknown>>>("/requestWithdrawal", {
+      method: "POST",
+      body: JSON.stringify({ userId: resolveUserId(userId), ...data }),
+    }),
 
   // Pool Contributions
   contributeToPool: (userId: string, poolId: string, amount: number) =>

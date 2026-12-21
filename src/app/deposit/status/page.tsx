@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Clock, CheckCircle2, XCircle, ShieldAlert, ArrowRight, Info, Loader2 } from "lucide-react";
 import { useAuth, useUser } from "@/lib/session";
 import { api, getApiUserId } from "@/lib/api";
+import { isSafeRelativePath } from "@/lib/safeRedirect";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -134,6 +135,8 @@ function DepositStatusContent() {
 
   // Determine status and style configurations
   const isSuccess = depositData.status?.toLowerCase() === "success";
+  const returnTo = searchParams.get("returnTo");
+  const canContinue = isSuccess && isSafeRelativePath(returnTo);
   const isFailed = depositData.status?.toLowerCase() === "failed";
   const isMomo = depositData.method === "momo";
 
@@ -360,9 +363,24 @@ function DepositStatusContent() {
           transition={{ delay: 0.4 }}
           className="w-full mt-8 space-y-3"
         >
+          {canContinue && (
+            <Button
+              onClick={() => returnTo && router.push(returnTo)}
+              className="w-full bg-sb-brand-800 hover:bg-sb-brand-700 text-white font-semibold py-6 rounded-xl transition-all duration-300 shadow-lg shadow-sb-brand-800/10 flex items-center justify-center gap-2"
+            >
+              Continue
+              <ArrowRight className="w-4 h-4" />
+            </Button>
+          )}
+
           <Button
             onClick={() => router.push("/dashboard")}
-            className="w-full bg-sb-brand-800 hover:bg-sb-brand-700 text-white font-semibold py-6 rounded-xl transition-all duration-300 shadow-lg shadow-sb-brand-800/10 flex items-center justify-center gap-2"
+            variant={canContinue ? "outline" : "default"}
+            className={
+              canContinue
+                ? "w-full bg-transparent border-sb-line text-sb-ink hover:bg-sb-surface-2 py-6 rounded-xl flex items-center justify-center gap-2"
+                : "w-full bg-sb-brand-800 hover:bg-sb-brand-700 text-white font-semibold py-6 rounded-xl transition-all duration-300 shadow-lg shadow-sb-brand-800/10 flex items-center justify-center gap-2"
+            }
           >
             Return to Dashboard
             <ArrowRight className="w-4 h-4" />

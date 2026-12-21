@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { afterEach, test } from "node:test";
+import { afterEach, test } from "vitest";
 import { ApiError, setAuthTokenGetter } from "@/lib/api";
 import { notificationsApi } from "@/lib/notifications";
 

@@ -1,9 +1,13 @@
 "use client";
 
 import type { ActivePoolDetails } from "@/lib/api";
+import { Flag } from "lucide-react";
 import { Button } from "@/components/ds";
+import { PausedBanner } from "./PausedBanner";
+import { groupPoolCopy } from "@/lib/copy/groupPools";
+import { MovedToEndNotice } from "./MovedToEndNotice";
 import { formatGHS } from "@/lib/format";
-import { shortPoolName } from "@/lib/pool-format";
+import { poolBadge, shortPoolName } from "@/lib/pool-format";
 import { PoolDetailHeader } from "./PoolDetailHeader";
 import { PoolCycleHeroCard } from "./PoolCycleHeroCard";
 import { ContributionStatusCard } from "./ContributionStatusCard";
@@ -15,11 +19,14 @@ interface ActivePoolViewProps {
   details: ActivePoolDetails;
   onBack: () => void;
   onContribute: () => void;
+  onReportProblem?: () => void;
 }
 
 /** A running pool: what the member owes now, where the rotation stands, who has paid, and the history. */
-export function ActivePoolView({ details, onBack, onContribute }: ActivePoolViewProps) {
-  const currentCycleEntries = currentCycleMemberStatuses(details);
+export function ActivePoolView({ details, onBack, onContribute, onReportProblem }: ActivePoolViewProps) {
+  // Template pools pause (never cancel) when more than 30% of members default.
+  const isPaused = details.status?.toUpperCase() === "PAUSED";
+  const currentCycleMembers = currentCycleMemberStatuses(details);
   const completedCycles = groupCompletedCycles(details);
   const payouts = payoutRows(details);
   const mine = details.myContribution;
@@ -28,8 +35,8 @@ export function ActivePoolView({ details, onBack, onContribute }: ActivePoolView
     <main id="main-content" role="main" className="flex min-h-screen flex-col bg-sb-canvas pb-16 font-sans">
       <PoolDetailHeader
         title={shortPoolName(details.nickname)}
-        badgeLabel={details.healthLabel === "ON_TRACK" ? "On track" : "At risk"}
-        badgeTone={details.healthLabel === "ON_TRACK" ? "emerald" : "amber"}
+        badgeLabel={isPaused ? "Paused" : details.healthLabel === "ON_TRACK" ? "On track" : "At risk"}
+        badgeTone={!isPaused && details.healthLabel === "ON_TRACK" ? "emerald" : "amber"}
         onBack={onBack}
         wide
       />
@@ -52,8 +59,10 @@ export function ActivePoolView({ details, onBack, onContribute }: ActivePoolView
         )}
 
         <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:gap-6">
+          {isPaused && <PausedBanner pauseReason={details.pauseReason ?? "DEFAULT_THRESHOLD"} />}
+          {details.memberRisk?.status === "DEFAULTED" && <MovedToEndNotice />}
           <PoolCycleHeroCard
-            tier={details.tier}
+            badge={poolBadge(details)}
             cyclePot={details.cyclePot}
             contributionAmount={mine?.amount ?? null}
             currentCycle={details.currentCycle}
@@ -61,12 +70,21 @@ export function ActivePoolView({ details, onBack, onContribute }: ActivePoolView
             daysLeftInCycle={details.daysLeftInCycle}
           />
           <ContributionStatusCard
-            entries={currentCycleEntries}
+            members={currentCycleMembers}
             contributedCount={details.contributedCount}
             totalMembers={details.totalMembers}
             progress={memberContributionProgress(details)}
           />
           <PoolActivityTabs completedCycles={completedCycles} payouts={payouts} />
+          {onReportProblem && (
+            <button
+              type="button"
+              onClick={onReportProblem}
+              className="flex min-h-11 items-center justify-center gap-1.5 self-center rounded-full px-4 text-[13px] font-semibold text-sb-ink-2 transition-colors hover:text-sb-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sb-brand-500"
+            >
+              <Flag aria-hidden="true" className="size-3.5" /> {groupPoolCopy.reportProblem}
+            </button>
+          )}
         </div>
       </div>
     </main>

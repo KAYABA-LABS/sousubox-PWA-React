@@ -21,6 +21,8 @@ export interface HomeData {
   kycStatus: KycStatus["status"];
   recent: UserRecentContribution[];
   popularPools: DiscoverPool[];
+  /** Outstanding group pool debt; 0 when there is none or group pools are off. */
+  groupDebtTotal: number;
 }
 
 /** Loads everything the Home screen shows; each source fails independently. */
@@ -36,6 +38,7 @@ export function useHomeData(): HomeData {
     kycStatus: "NOT_SUBMITTED",
     recent: [],
     popularPools: [],
+    groupDebtTotal: 0,
   });
 
   useEffect(() => {
@@ -44,12 +47,13 @@ export function useHomeData(): HomeData {
 
     /** Fetch all Home sources in parallel and merge whatever succeeds. */
     const load = async () => {
-      const [profile, account, kyc, recent, discover] = await Promise.all([
+      const [profile, account, kyc, recent, discover, groupDebts] = await Promise.all([
         api.getUserProfile(dbUserId).catch(() => null),
         api.getUserCheckingAccount(dbUserId).catch(() => null),
         kycService.getStatus(dbUserId).catch(() => null),
         poolService.getRecentContributions(dbUserId, 5).catch(() => []),
         poolService.getDiscoverPools(dbUserId).catch(() => []),
+        api.getMyGroupPoolDebts(dbUserId).catch(() => null),
       ]);
       if (cancelled) return;
       setData({
@@ -59,6 +63,7 @@ export function useHomeData(): HomeData {
         kycStatus: kyc?.status ?? "NOT_SUBMITTED",
         recent: (recent ?? []).slice(0, 4),
         popularPools: (discover ?? []).slice(0, 2),
+        groupDebtTotal: groupDebts?.data?.totalOutstanding ?? 0,
       });
     };
 

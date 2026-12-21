@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { afterEach, test } from "node:test";
+import { afterEach, test } from "vitest";
 import { ApiError, api, setApiUserIdGetter, setAuthTokenGetter } from "@/lib/api";
 
 const originalFetch = globalThis.fetch;
@@ -17,7 +17,7 @@ function mockResponse(data: unknown = {}) {
   }) as typeof fetch;
 }
 function route(url: string) {
-  const parsed = new URL(url);
+  const parsed = new URL(url, "http://localhost");
   return `${parsed.pathname}${parsed.search}`;
 }
 
@@ -34,7 +34,7 @@ test("invite preview encodes invite code and uses the resolved user identity", a
 
   await api.previewGroupPool("clerk-user", "AB C/?");
 
-  assert.equal(route(captured[0].url), "/api/v1/groupPools/preview/db-user%20%2F1?code=AB+C%2F%3F");
+  assert.equal(route(captured[0].url), "/api/backend/groupPools/preview/db-user%20%2F1?code=AB+C%2F%3F");
 });
 test("join request posts all required backend consents and optional manual order acceptance", async () => {
   mockResponse({ success: true, data: { id: "request-1", status: "PENDING" } });
@@ -47,7 +47,7 @@ test("join request posts all required backend consents and optional manual order
     note: "Ready to join",
   });
 
-  assert.equal(route(captured[0].url), "/api/v1/groupPools/requests/user-1");
+  assert.equal(route(captured[0].url), "/api/backend/groupPools/requests/user-1");
   assert.equal(captured[0].method, "POST");
   assert.deepEqual(JSON.parse(captured[0].body ?? "{}"), {
     code: "ABCD2345",
@@ -65,9 +65,9 @@ test("join request history, cancellation, and completion use exact backend route
   await api.completeGroupPoolJoin("user /1", "request/?1");
 
   assert.deepEqual(captured.map(({ url, method }) => [route(url), method]), [
-    ["/api/v1/groupPools/myRequests/user%20%2F1", undefined],
-    ["/api/v1/groupPools/requests/request%2F%3F1/cancel/user%20%2F1", "POST"],
-    ["/api/v1/groupPools/requests/request%2F%3F1/completeJoin/user%20%2F1", "POST"],
+    ["/api/backend/groupPools/myRequests/user%20%2F1", undefined],
+    ["/api/backend/groupPools/requests/request%2F%3F1/cancel/user%20%2F1", "POST"],
+    ["/api/backend/groupPools/requests/request%2F%3F1/completeJoin/user%20%2F1", "POST"],
   ]);
 });
 
@@ -79,10 +79,10 @@ test("member debt, repayment, payout-order acceptance, and reserve relock use ba
   await api.relockGroupPoolReserve("user-1", "pool/1", 45.5);
 
   assert.deepEqual(captured.map(({ url, method, body }) => [route(url), method, body]), [
-    ["/api/v1/groupPools/myDebts/user-1", undefined, undefined],
-    ["/api/v1/groupPools/debts/repay/user-1", "POST", JSON.stringify({ poolId: "pool/1" })],
-    ["/api/v1/groupPools/pool%2F1/order/accept/user-1", "POST", undefined],
-    ["/api/v1/groupPools/pool%2F1/reserve/relock/user-1", "POST", JSON.stringify({ amount: 45.5 })],
+    ["/api/backend/groupPools/myDebts/user-1", undefined, undefined],
+    ["/api/backend/groupPools/debts/repay/user-1", "POST", JSON.stringify({ poolId: "pool/1" })],
+    ["/api/backend/groupPools/pool%2F1/order/accept/user-1", "POST", undefined],
+    ["/api/backend/groupPools/pool%2F1/reserve/relock/user-1", "POST", JSON.stringify({ amount: 45.5 })],
   ]);
 });
 
@@ -102,12 +102,12 @@ test("transparency and swap responses use member-scoped endpoints", async () => 
   await api.declineGroupPoolSwap("user-1", "swap/1");
   await api.cancelGroupPoolSwap("user-1", "swap/1");
   assert.deepEqual(captured.map(({ url, method, body }) => [route(url), method, body]), [
-    ["/api/v1/groupPools/pool%2F%3F1/transparency/user-1", undefined, undefined],
-    ["/api/v1/groupPools/pool%2F%3F1/swaps/user-1", undefined, undefined],
-    ["/api/v1/groupPools/pool%2F%3F1/swaps/propose/user-1", "POST", JSON.stringify({ cycleA: 2, cycleB: 5 })],
-    ["/api/v1/groupPools/swaps/swap%2F1/accept/user-1", "POST", undefined],
-    ["/api/v1/groupPools/swaps/swap%2F1/decline/user-1", "POST", undefined],
-    ["/api/v1/groupPools/swaps/swap%2F1/cancel/user-1", "POST", undefined],
+    ["/api/backend/groupPools/pool%2F%3F1/transparency/user-1", undefined, undefined],
+    ["/api/backend/groupPools/pool%2F%3F1/swaps/user-1", undefined, undefined],
+    ["/api/backend/groupPools/pool%2F%3F1/swaps/propose/user-1", "POST", JSON.stringify({ cycleA: 2, cycleB: 5 })],
+    ["/api/backend/groupPools/swaps/swap%2F1/accept/user-1", "POST", undefined],
+    ["/api/backend/groupPools/swaps/swap%2F1/decline/user-1", "POST", undefined],
+    ["/api/backend/groupPools/swaps/swap%2F1/cancel/user-1", "POST", undefined],
   ]);
 });
 
@@ -140,9 +140,9 @@ test("moderator overview reads use resolved identity and bearer auth", async () 
   await api.getModeratorEarnings("clerk-user");
 
   assert.deepEqual(captured.map(({ url, method }) => [route(url), method]), [
-    ["/api/v1/moderator/status/db-user%20%2F1", undefined],
-    ["/api/v1/groupPools/moderated/db-user%20%2F1", undefined],
-    ["/api/v1/groupPools/earnings/db-user%20%2F1", undefined],
+    ["/api/backend/moderator/status/db-user%20%2F1", undefined],
+    ["/api/backend/groupPools/moderated/db-user%20%2F1", undefined],
+    ["/api/backend/groupPools/earnings/db-user%20%2F1", undefined],
   ]);
   assert.deepEqual(captured.map(({ authorization }) => authorization), [
     "Bearer session-token",
@@ -165,7 +165,7 @@ test("referral history sends resolved identity and pagination parameters", async
 
   const result = await api.getReferralHistory("clerk-user", 2, 10);
 
-  assert.equal(route(captured[0].url), "/api/v1/users/db-user%20%2F1/referrals?page=2&limit=10");
+  assert.equal(route(captured[0].url), "/api/backend/users/db-user%20%2F1/referrals?page=2&limit=10");
   assert.equal(result.data?.referrals[0]?.events[0]?.eventType, "SIGNUP");
   assert.equal(result.data?.total, 21);
   assert.equal(result.data?.page, 2);

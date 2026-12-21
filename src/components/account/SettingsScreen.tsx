@@ -29,7 +29,7 @@ export function SettingsScreen() {
         icon={LifeBuoy}
         eyebrow="Need a hand?"
         title="We're here 7 days a week"
-        action={<LinkButton href="/settings/contact" variant="light" size="lg" trailingArrow className="w-full">Start a chat</LinkButton>}
+        action={<LinkButton href="/support" variant="light" size="lg" trailingArrow className="w-full">Contact support</LinkButton>}
       >
         Chat with our team about pools, payouts or your account.
       </HeroCard>

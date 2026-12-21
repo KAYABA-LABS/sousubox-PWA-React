@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { AlertCircle, ArrowUpRight, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { SupportPageHeader } from "@/components/support/SupportPageHeader";
 import { supportService, SUPPORT_CATEGORIES, SUPPORT_MESSAGE_MAX, SUPPORT_SUBJECT_MAX, type SupportTicketCategory } from "@/services/supportService";
-import { api, getApiUserId, type ModeratedGroupPoolOverview, type UserPoolMembership } from "@/lib/api";
+import { api, getApiUserId, type UserPoolMembership } from "@/lib/api";
+import { groupPoolService } from "@/services/groupPoolService";
 const CATEGORY_LABELS: Record<SupportTicketCategory, string> = {
   GENERAL: "General question",
   ACCOUNT: "Account",
@@ -20,14 +21,32 @@ const CATEGORY_LABELS: Record<SupportTicketCategory, string> = {
   DISPUTE: "Pool dispute",
 };
 
+/** True when the value is one of the backend's ticket categories. */
+function isCategory(value: string | null): value is SupportTicketCategory {
+  return SUPPORT_CATEGORIES.some((category) => category === value);
+}
+
 export default function NewSupportTicketPage() {
+  return (
+    <Suspense fallback={<div className="min-h-dvh bg-sb-canvas" />}>
+      <NewSupportTicketForm />
+    </Suspense>
+  );
+}
+
+/** New-ticket form; ?category= and ?poolId= prefill it (e.g. "Report a problem" on a pool). */
+function NewSupportTicketForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { dbUserId, isLoaded } = useCurrentUser();
   const databaseUserId = getApiUserId(dbUserId);
-  const [category, setCategory] = useState<SupportTicketCategory>("GENERAL");
+  const [category, setCategory] = useState<SupportTicketCategory>(() => {
+    const prefill = searchParams.get("category");
+    return isCategory(prefill) ? prefill : "GENERAL";
+  });
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
-  const [poolId, setPoolId] = useState("");
+  const [poolId, setPoolId] = useState(() => searchParams.get("poolId") ?? "");
   const [pools, setPools] = useState<Array<{ id: string; name: string; status: string }>>([]);
   const [poolsLoading, setPoolsLoading] = useState(false);
   const [poolsError, setPoolsError] = useState<string | null>(null);
@@ -39,14 +58,11 @@ export default function NewSupportTicketPage() {
     const controller = new AbortController();
     setPoolsLoading(true);
     setPoolsError(null);
-    void Promise.all([api.getUserPools(databaseUserId), api.getModeratedGroupPools(databaseUserId)])
-      .then(([membershipResponse, moderatorResponse]) => {
+    void Promise.all([api.getUserPools(databaseUserId), groupPoolService.getModeratedGroupPools(databaseUserId).catch(() => [])])
+      .then(([membershipResponse, moderatedPools]) => {
         if (controller.signal.aborted) return;
         if (!membershipResponse.success || !membershipResponse.data) {
           throw new Error(membershipResponse.message || membershipResponse.error || "Could not load your pools.");
-        }
-        if (!moderatorResponse.success || !moderatorResponse.data) {
-          throw new Error(moderatorResponse.message || moderatorResponse.error || "Could not load pools you moderate.");
         }
         const poolOptions = new Map<string, { id: string; name: string; status: string }>();
         for (const membership of membershipResponse.data as UserPoolMembership[]) {
@@ -58,7 +74,7 @@ export default function NewSupportTicketPage() {
             });
           }
         }
-        for (const pool of moderatorResponse.data as ModeratedGroupPoolOverview[]) {
+        for (const pool of moderatedPools) {
           if (!poolOptions.has(pool.id)) {
             poolOptions.set(pool.id, { id: pool.id, name: pool.name || "Group pool", status: pool.status });
           }

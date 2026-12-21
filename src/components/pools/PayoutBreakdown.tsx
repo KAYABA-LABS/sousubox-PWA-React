@@ -46,7 +46,8 @@ function Line({ label, note, value }: { label: string; note?: string; value: str
 }
 
 interface PayoutBreakdownProps extends PayoutInputs {
-  tier: string;
+  /** Template pools carry a tier; group pools have none. */
+  tier?: string | null;
   /** Show the tier eyebrow; off when the surrounding header already names the tier. */
   showTier?: boolean;
   description?: string | null;
@@ -60,7 +61,7 @@ export function PayoutBreakdown({ tier, showTier = true, description, ...inputs 
 
   return (
     <div>
-      {showTier && <p className="text-[13px] font-semibold text-sb-brand-700 dark:text-sb-brand-400">{humanizeEnum(tier)} tier</p>}
+      {showTier && tier && <p className="text-[13px] font-semibold text-sb-brand-700 dark:text-sb-brand-400">{humanizeEnum(tier)} tier</p>}
       {!math && <h2 className={`${showTier ? "mt-2" : ""} text-[20px] leading-snug font-semibold text-sb-ink sm:text-[22px]`}>How this pool works</h2>}
       {math && intervalDays && (
         <>

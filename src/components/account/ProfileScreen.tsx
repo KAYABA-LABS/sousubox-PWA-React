@@ -5,7 +5,8 @@ import { useClerk } from "@/lib/session";
 import { CheckCircle2, Circle, Crown, LifeBuoy, Pencil, ShieldCheck, UserRound, Users, Wallet } from "lucide-react";
 import { Badge, Card, CardHeader, HeroCard, InitialsAvatar, LinkButton, ListRow, Skeleton } from "@/components/ds";
 import { AppShell } from "@/components/shell/AppShell";
-import { humanizeEnum, initialsOf } from "@/lib/format";
+import { initialsOf } from "@/lib/format";
+import { normalizeTier, TIER_INFO } from "@/lib/tiers";
 import { InviteCard, ReferralHistoryPanel, ReputationCard } from "./ProfileExtras";
 import { maskTail, networkName, useAccountData, type AccountData } from "./useAccountData";
 
@@ -38,7 +39,7 @@ function ProfileHeader({ data }: { data: AccountData }) {
   const name = p ? `${p.firstName} ${p.lastName}`.trim() || p.username : null;
   const facts = [
     monthYear(p?.createdAt) && `Member since ${monthYear(p?.createdAt)}`,
-    p?.tier && `${humanizeEnum(p.tier)} tier`,
+    p?.tier && `${TIER_INFO[normalizeTier(p.tier)].label} tier`,
     p?.stats && `${p.stats.poolsJoined} pools joined`,
   ].filter(Boolean);
   return (
@@ -104,11 +105,11 @@ export function ProfileScreen() {
       <HeroCard
         icon={Crown}
         eyebrow="Account tier"
-        title={p?.tier ? humanizeEnum(p.tier) : "Standard"}
+        title={TIER_INFO[normalizeTier(p?.tier)].label}
         action={<LinkButton href="/manage/limits" variant="light" size="lg" trailingArrow className="w-full">See tier benefits</LinkButton>}
       >
         {verified
-          ? `Verified identity. You can hold up to ${p?.maxPoolInstruments ?? "—"} pools and ${p?.maxPersonalInstruments ?? "—"} personal plans.`
+          ? TIER_INFO[normalizeTier(p?.tier)].description
           : "Verify your identity to raise your limits and join pools."}
       </HeroCard>
       <Card>
@@ -157,11 +158,13 @@ export function ProfileScreen() {
           <ListRow label="Add a method" value="Add" href="/settings/add-account" />
         </RowsCard>
         <RowsCard icon={LifeBuoy} title="Help & legal">
-          <ListRow label="Support" value="Chat with us" href="/settings/contact" />
+          <ListRow label="Support" value="Message our team" href="/support" />
           <ListRow label="Terms & privacy" value="View" href="/terms" />
           <button
             type="button"
-            onClick={() => signOut({ redirectUrl: "/signin" })}
+            onClick={async () => {
+              await signOut({ redirectUrl: "/signin" });
+            }}
             className="w-full border-t border-sb-line py-3 text-left text-[14px] font-semibold text-sb-danger hover:underline"
           >
             Sign out

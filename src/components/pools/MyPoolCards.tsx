@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Badge, type BadgeTone } from "@/components/ds";
 import type { ActivePoolListItem, JoinedPoolListItem } from "@/lib/api";
 import { daysUntil, formatGHS, formatShortDate, humanizeEnum } from "@/lib/format";
-import { shortPoolName } from "@/lib/pool-format";
+import { poolHref, shortPoolName } from "@/lib/pool-format";
 import { SegmentMeter } from "./SegmentMeter";
 
 /** The backend reports the member's current contribution separately from pool status. */
@@ -47,7 +47,7 @@ export function ActivePoolCard({ pool }: { pool: ActivePoolListItem }) {
     : poolStatus === "ACTIVE" ? { tone: "success", label: "Active" } : { tone: "neutral", label: pool.status ? humanizeEnum(pool.status) : "Status unavailable" };
   const due = formatShortDate(pool.nextContributionDue);
   return (
-    <Link href={`/pools/${pool.id}?type=active`} className={cardClass}>
+    <Link href={poolHref(pool.id, pool.template, "active")} className={cardClass}>
       <CardTop name={pool.template.name} tone={lifecycle.tone} label={lifecycle.label} secondary={status} />
       <span className="block border-t border-sb-line pt-4">
         <span className="flex flex-wrap justify-between gap-x-4 gap-y-3">
@@ -68,7 +68,7 @@ export function JoinedPoolCard({ pool }: { pool: JoinedPoolListItem }) {
   const max = pool.template?.maxMembers ?? pool.currentMemberCount + pool.spotsRemaining;
   const terms = [formatGHS(pool.contributionAmount, true), humanizeEnum(pool.frequency).toLowerCase() || "a day"].join(" · ");
   return (
-    <Link href={`/pools/${pool.id}?type=joined`} className={cardClass}>
+    <Link href={poolHref(pool.id, pool.template, "joined")} className={cardClass}>
       <CardTop name={pool.template.name} tone="info" label="Forming" />
       <span className="block border-t border-sb-line pt-4">
         <span className="flex flex-wrap justify-between gap-x-4 gap-y-3">

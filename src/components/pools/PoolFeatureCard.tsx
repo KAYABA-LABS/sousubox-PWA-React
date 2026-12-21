@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ds";
 import type { DiscoverPool } from "@/lib/api";
 import { formatGHS, humanizeEnum } from "@/lib/format";
-import { perPeriod, shortPoolName } from "@/lib/pool-format";
+import { perPeriod, shortPoolName, poolBadge } from "@/lib/pool-format";
 import { SegmentMeter } from "./SegmentMeter";
 
 interface PoolFeatureCardProps {
@@ -22,7 +22,7 @@ export function PoolFeatureCard({ pool, onSelect }: PoolFeatureCardProps) {
   const body = (
     <>
       <span className="flex flex-col items-start gap-4">
-        <span className="flex flex-wrap gap-2"><Badge tone="info" dot>{full ? "Full" : "Open to join"}</Badge><Badge tone="neutral">{humanizeEnum(pool.template?.tier)} tier</Badge></span>
+        <span className="flex flex-wrap gap-2"><Badge tone="info" dot>{full ? "Full" : "Open to join"}</Badge>{poolBadge(pool.template) && <Badge tone="neutral">{poolBadge(pool.template)}</Badge>}</span>
         <span className="block">
           <span className="block text-[17px] leading-snug font-semibold text-balance text-sb-ink">{shortPoolName(name)}</span>
           <span className="mt-1.5 block text-[15px] font-semibold text-sb-ink tabular">

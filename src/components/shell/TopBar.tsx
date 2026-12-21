@@ -77,7 +77,9 @@ function AccountMenu() {
         </DropdownMenuItem>
         <DropdownMenuSeparator className="my-1 bg-sb-line" />
         <DropdownMenuItem
-          onSelect={() => signOut({ redirectUrl: "/signin" })}
+          onSelect={async () => {
+            await signOut({ redirectUrl: "/signin" });
+          }}
           className="gap-3 rounded-xl px-3 py-2.5 text-[14px] text-sb-danger focus:bg-sb-danger-tint focus:text-sb-danger"
         >
           <LogOut aria-hidden="true" className="size-4" /> Sign out

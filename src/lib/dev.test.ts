@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
+import { afterEach, describe, it } from "vitest";
 import { isDevBypassEnabled } from "@/lib/dev";
 
 const env = process.env as Record<string, string | undefined>;

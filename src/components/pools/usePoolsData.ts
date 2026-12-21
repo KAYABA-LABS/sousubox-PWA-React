@@ -6,6 +6,9 @@ import { toast } from "sonner";
 import { usePoolService } from "@/services/poolService";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import type { ActivePoolListItem, AvailablePoolDetails, DiscoverPool, JoinedPoolListItem } from "@/lib/api";
+import { useDebtStatus } from "@/hooks/use-debt-status";
+import { resolveGroupPoolError, type ResolvedGroupPoolError } from "@/lib/groupPoolErrors";
+import { track } from "@/lib/analytics";
 
 export interface PoolDetailState {
   listItem: DiscoverPool;
@@ -26,6 +29,9 @@ export function usePoolsData() {
   const [discover, setDiscover] = useState<DiscoverPool[] | null>(null);
   const [detail, setDetail] = useState<PoolDetailState | null>(null);
   const [joiningId, setJoiningId] = useState<string | null>(null);
+  // A join error that needs its own sheet (KYC, funds, tier limit…) instead of a toast.
+  const [joinGate, setJoinGate] = useState<ResolvedGroupPoolError | null>(null);
+  const debt = useDebtStatus(dbUserId, ready && !!dbUserId);
   // Failed loads are tracked separately so they never look like an empty list.
   const [mineFailed, setMineFailed] = useState(false);
   const [discoverFailed, setDiscoverFailed] = useState(false);
@@ -93,7 +99,15 @@ export function usePoolsData() {
         await Promise.all([loadMine(), loadDiscover()]);
         return true;
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Failed to join pool");
+        const error = resolveGroupPoolError(err);
+        if (error.sheet) {
+          track("group_join_blocked", { code: error.code });
+          setDetail(null);
+          setJoinGate(error);
+        } else {
+          toast.error(error.message);
+          if (error.refetch) void loadDiscover();
+        }
         return false;
       } finally {
         setJoiningId(null);
@@ -115,5 +129,9 @@ export function usePoolsData() {
     openDetail,
     closeDetail: () => setDetail(null),
     join,
+    joinGate,
+    closeJoinGate: () => setJoinGate(null),
+    /** Total owed (platform and group); joining is blocked while above 0. */
+    owedTotal: debt.inDebt ? debt.total : 0,
   };
 }

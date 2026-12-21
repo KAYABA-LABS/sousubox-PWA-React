@@ -49,4 +49,8 @@ next-env.d.ts
 /supabase/functions/**
 # clerk configuration (can include secrets)
 /.clerk/
-test-results/
+
+# playwright
+/test-results/
+/playwright-report/
+/blob-report/

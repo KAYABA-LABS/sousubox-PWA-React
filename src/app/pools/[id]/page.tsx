@@ -4,7 +4,8 @@ import React, { Suspense, useState, useEffect } from "react";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { useAuth, useUser } from "@/lib/session";
 import { usePoolService } from "@/services/poolService";
-import { ApiError } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
+import { supportNewTicketHref } from "@/lib/support";
 import type { ActivePoolDetails, JoinedPoolDetails } from "@/lib/api";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -16,7 +17,7 @@ import { SegmentMeter } from "@/components/pools/SegmentMeter";
 import { PayoutBreakdown, explainPayout } from "@/components/pools/PayoutBreakdown";
 import { cn } from "@/lib/utils";
 import { formatGHS, humanizeEnum } from "@/lib/format";
-import { perPeriod, shortPoolName } from "@/lib/pool-format";
+import { isGroupPool, perPeriod, shortPoolName } from "@/lib/pool-format";
 
 /** "14 November 2026", or null when there is no date. */
 function formatLongDate(value: string | null) {
@@ -117,7 +118,12 @@ function PoolDetailContent() {
   }
 
   return viewMode === "active" && activeDetails ? (
-    <ActivePoolView details={activeDetails} onBack={() => router.back()} onContribute={() => router.push(`/pools/${poolId}/contribute`)} />
+    <ActivePoolView
+      details={activeDetails}
+      onBack={() => router.back()}
+      onContribute={() => router.push(`/pools/${poolId}/contribute`)}
+      onReportProblem={() => router.push(supportNewTicketHref({ category: "DISPUTE", poolId }))}
+    />
   ) : joinedDetails ? (
     <JoinedView
       details={joinedDetails}

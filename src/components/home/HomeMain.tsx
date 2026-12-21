@@ -83,7 +83,7 @@ export function HomeMain({ data }: { data: HomeData }) {
 
       {!data.isLoading && data.kycStatus !== "VERIFIED" && <KycPrompt />}
 
-      <BalanceCard account={data.account} isLoading={data.isLoading} />
+      <BalanceCard account={data.account} isLoading={data.isLoading} groupDebtTotal={data.groupDebtTotal} />
 
       <section className="flex flex-col gap-4">
         <SectionHeader title="Popular pools" action={<TextLink href="/pools?tab=discover">See all</TextLink>} />

@@ -12,7 +12,12 @@ const isPublicRoute = createRouteMatcher([
   "/privacy",
   "/terms",
   "/dev/bypass",
+  // Invite links: the page itself sends signed-out visitors to sign in with the code kept.
+  "/pools/join",
 ]);
+
+// Public routes a signed-in user may still open (not bounced to /dashboard).
+const isSharedRoute = createRouteMatcher(["/pools/join"]);
 
 const withClerkAuth = clerkMiddleware(async (auth, request) => {
   // Didit redirects back here cross-site after KYC. Clerk can't reliably
@@ -34,7 +39,7 @@ const withClerkAuth = clerkMiddleware(async (auth, request) => {
   const isSignUpRoute = request.nextUrl.pathname === "/signup";
 
   // Redirect authenticated users away from public auth pages
-  if (userId && isPublicRoute(request) && !isSignUpRoute) {
+  if (userId && isPublicRoute(request) && !isSignUpRoute && !isSharedRoute(request)) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     return NextResponse.redirect(url);

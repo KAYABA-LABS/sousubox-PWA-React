@@ -1,8 +1,9 @@
-import { formatGHS, humanizeEnum } from "@/lib/format";
+import { formatGHS } from "@/lib/format";
 import { SegmentMeter } from "./SegmentMeter";
 
 interface PoolCycleHeroCardProps {
-  tier: string;
+  /** Label such as "Gold Tier" or "Group"; hidden when null. */
+  badge?: string | null;
   cyclePot: { currency: string; amount: number };
   contributionAmount: number | null;
   currentCycle: number;
@@ -18,14 +19,14 @@ function payoutCountdown(days: number | null) {
 }
 
 /** Where the pool is in its rotation: the cycle meter, this cycle's pot and the member's share of it. */
-export function PoolCycleHeroCard({ tier, cyclePot, contributionAmount, currentCycle, totalCycles, daysLeftInCycle }: PoolCycleHeroCardProps) {
+export function PoolCycleHeroCard({ badge, cyclePot, contributionAmount, currentCycle, totalCycles, daysLeftInCycle }: PoolCycleHeroCardProps) {
   const countdown = payoutCountdown(daysLeftInCycle);
   const pot = cyclePot.currency === "GHS" ? formatGHS(cyclePot.amount) : `${cyclePot.currency} ${cyclePot.amount.toLocaleString()}`;
 
   return (
     <section aria-labelledby="cycle-heading" className="rounded-sb-card border border-sb-line bg-sb-surface p-5 shadow-sb-card sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        {tier && <p className="text-[13px] font-semibold text-sb-brand-700 dark:text-sb-brand-400">{humanizeEnum(tier)} tier</p>}
+        {badge && <p className="text-[13px] font-semibold text-sb-brand-700 dark:text-sb-brand-400">{badge}</p>}
         {countdown && <p className="text-[13px] text-sb-ink-2">{countdown}</p>}
       </div>
       <h2 id="cycle-heading" className="mt-2 text-[20px] leading-snug font-semibold text-sb-ink sm:text-[22px]">

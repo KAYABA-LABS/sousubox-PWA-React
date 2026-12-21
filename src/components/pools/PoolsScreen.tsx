@@ -11,6 +11,7 @@ import { PoolFeatureCard } from "./PoolFeatureCard";
 import { PoolsRail } from "./PoolsRail";
 import { GroupPoolInvitePreview } from "./GroupPoolInvitePreview";
 import { GroupPoolMemberWorkspace } from "./GroupPoolMemberWorkspace";
+import { JoinBlockedDialog } from "./JoinBlockedDialog";
 import { usePoolsData } from "./usePoolsData";
 
 type Tab = "mine" | "discover";
@@ -49,6 +50,8 @@ export function PoolsScreen() {
   const [tab, setTab] = useState<Tab>(params.get("tab") === "discover" ? "discover" : "mine");
   const query = (params.get("q") ?? "").trim().toLowerCase();
   const deepLinkedPool = params.get("pool");
+  // Set by invite links (/pools/join?code=… lands here as /pools?invite=…).
+  const invite = params.get("invite");
   const openedDeepLink = useRef(false);
 
   // Open the pool a Home card linked to (?pool=<id>) once discover data arrives.
@@ -95,7 +98,11 @@ export function PoolsScreen() {
             { value: "discover", label: "Discover" },
           ]}
         />
-        <GroupPoolInvitePreview onRequestSubmitted={() => setGroupPoolRefreshKey((key) => key + 1)} />
+        <GroupPoolInvitePreview
+          key={invite ?? "no-invite"}
+          initialCode={invite}
+          onRequestSubmitted={() => setGroupPoolRefreshKey((key) => key + 1)}
+        />
       </div>
       {query && (
         <p className="text-[14px] text-sb-ink-2">
@@ -183,8 +190,10 @@ export function PoolsScreen() {
             if (await pools.join(poolId)) changeTab("mine");
           }}
           isJoining={pools.joiningId === pools.detail.listItem.id}
+          owedTotal={pools.owedTotal}
         />
       )}
+      <JoinBlockedDialog error={pools.joinGate} onClose={pools.closeJoinGate} returnTo="/pools?tab=discover" />
     </AppShell>
   );
 }

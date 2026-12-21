@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Copy, RefreshCw } from "lucide-react";
+import { Copy, RefreshCw, Share2 } from "lucide-react";
+import { toast } from "sonner";
 import { Badge, Card, CardHeader, ListRow } from "@/components/ds";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatGHS } from "@/lib/format";
+import { inviteUrl } from "@/lib/inviteCode";
 import { cancelGroupPool, extendFormingDeadline, regenerateInviteCode, topUpBond } from "@/services/moderatorService";
 import { ReasonDialog } from "./ReasonDialog";
 import { runModeratorAction } from "./runModeratorAction";
@@ -25,6 +27,27 @@ export function PoolOverviewPanel({ userId, data, onChanged }: PanelProps) {
   const finished = pool.status === "COMPLETED" || pool.status === "CANCELLED" || pool.status === "ARCHIVED";
   const forming = pool.status === "FORMING";
 
+  /** Opens the phone's share sheet with the invite link, or copies the link where sharing isn't available. */
+  const shareInviteLink = async () => {
+    if (!inviteCode) return;
+    const url = inviteUrl(inviteCode);
+    const name = pool.name ?? "my savings pool";
+    const text = `Join ${name} on SousuBoxx. Invite code: ${inviteCode}`;
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: name, text, url });
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Invite link copied");
+    } catch {
+      toast.error("Couldn't copy the link. Share the code instead.");
+    }
+  };
 
   return (
     <Card className="flex flex-col gap-5">
@@ -46,15 +69,24 @@ export function PoolOverviewPanel({ userId, data, onChanged }: PanelProps) {
         <p className="text-[12px] text-sb-ink-2">Invite code</p>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="font-mono text-[22px] font-bold tracking-[0.2em] text-sb-ink">{inviteCode ?? "—"}</p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               variant="outline"
               disabled={!inviteCode}
-              onClick={() => inviteCode && void navigator.clipboard?.writeText(inviteCode)}
+              onClick={() => inviteCode && void navigator.clipboard?.writeText(inviteCode).then(() => toast.success("Invite code copied"))}
               className="min-h-10 rounded-full"
             >
-              <Copy aria-hidden="true" className="size-4" /> Copy
+              <Copy aria-hidden="true" className="size-4" /> Copy code
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!inviteCode || finished}
+              onClick={() => void shareInviteLink()}
+              className="min-h-10 rounded-full"
+            >
+              <Share2 aria-hidden="true" className="size-4" /> Share link
             </Button>
             <ReasonDialog
               trigger={

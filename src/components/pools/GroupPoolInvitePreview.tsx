@@ -7,11 +7,15 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useAuth } from "@/lib/session";
 import { Ticket } from "lucide-react";
-import { Badge, Button, Card } from "@/components/ds";
+import { Badge, Button, Card, LinkButton } from "@/components/ds";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { ApiError, type GroupPoolJoinRequestStatus, type GroupPoolPreview } from "@/lib/api";
 import { groupPoolService } from "@/services/groupPoolService";
 import { formatGHS, humanizeEnum } from "@/lib/format";
+import { depositHref } from "@/lib/safeRedirect";
+import { isValidInviteCode, normalizeInviteCode } from "@/lib/inviteCode";
+import { useDebtStatus } from "@/hooks/use-debt-status";
+import { DebtJoinBlock } from "./DebtJoinBlock";
 
 const REQUEST_STATUS: Record<GroupPoolJoinRequestStatus, { label: string; tone: "success" | "warning" | "neutral" | "danger" }> = {
   PENDING: { label: "Pending review", tone: "warning" },
@@ -41,6 +45,8 @@ function PoolPreviewDetails({ pool, code, userId, onRequestSent }: { pool: Group
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitMessage, setSubmitMessage] = useState<string | null>(null);
+  const [needsFunds, setNeedsFunds] = useState(false);
+  const debt = useDebtStatus(userId, Boolean(userId));
   const canRequest = !currentRequest || currentRequest.status === "CANCELLED" || currentRequest.status === "EXPIRED";
   const manualOrderRequired = pool.payoutOrderType === "MANUAL";
 
@@ -49,6 +55,7 @@ function PoolPreviewDetails({ pool, code, userId, onRequestSent }: { pool: Group
     setIsSubmitting(true);
     setSubmitError(null);
     setSubmitMessage(null);
+    setNeedsFunds(false);
     try {
       const result = await groupPoolService.requestToJoinGroupPool(userId, {
         code,
@@ -61,6 +68,8 @@ function PoolPreviewDetails({ pool, code, userId, onRequestSent }: { pool: Group
       onRequestSent();
     } catch (cause) {
       const error = cause instanceof ApiError ? cause : null;
+      if (error?.code === "INSUFFICIENT_FUNDS") setNeedsFunds(true);
+      if (error?.code === "OUTSTANDING_DEBT" || error?.code === "OUTSTANDING_GROUP_DEBT") debt.reload();
       setSubmitError(error?.code === "INSUFFICIENT_FUNDS"
         ? `You need ${formatGHS(pool.joinAmount)} available in checking to request membership.`
         : error?.code === "REQUEST_ALREADY_OPEN" ? "You already have an open request for this pool. Refresh your requests to see its status."
@@ -144,7 +153,9 @@ function PoolPreviewDetails({ pool, code, userId, onRequestSent }: { pool: Group
         </div>
       )}
 
-      {canRequest ? (
+      {canRequest && debt.inDebt ? (
+        <DebtJoinBlock total={debt.total} className="mt-5" />
+      ) : canRequest ? (
         <div className="mt-5 border-t border-sb-line pt-4">
           <h4 className="text-[15px] font-semibold text-sb-ink">Request to join</h4>
           <p className="mt-1 text-[13px] leading-relaxed text-sb-ink-2">Sending a request does not charge you. If approved, the pool charges {formatGHS(pool.joinAmount)} from available checking balance when you are seated.</p>
@@ -166,6 +177,11 @@ function PoolPreviewDetails({ pool, code, userId, onRequestSent }: { pool: Group
             </label>
           )}
           {submitError && <p className="mt-3 text-[13px] text-sb-danger" role="alert">{submitError}</p>}
+          {needsFunds && (
+            <LinkButton href={depositHref(pool.joinAmount, `/pools?invite=${encodeURIComponent(code)}`)} variant="primary" size="md" className="mt-3 w-full sm:w-auto">
+              Add {formatGHS(pool.joinAmount)} and come back
+            </LinkButton>
+          )}
           {submitMessage && <p className="mt-3 text-[13px] text-sb-brand-700" role="status">{submitMessage}</p>}
           <Button size="md" className="mt-4 w-full sm:w-auto" onClick={() => void submitRequest()} disabled={!debtConsent || autoChargeChoice === "" || (manualOrderRequired && !acceptPayoutOrder) || isSubmitting || pool.spotsRemaining <= 0}>
             {isSubmitting ? "Sending request…" : "Send join request"}
@@ -180,11 +196,20 @@ function PoolPreviewDetails({ pool, code, userId, onRequestSent }: { pool: Group
 }
 
 /** Invite-code preview followed by an explicit, consent-based join request. */
-export function GroupPoolInvitePreview({ onRequestSubmitted }: { onRequestSubmitted: () => void }) {
+export function GroupPoolInvitePreview({
+  onRequestSubmitted,
+  initialCode = null,
+}: {
+  onRequestSubmitted: () => void;
+  /** From an invite link (/pools?invite=CODE): opens the lookup and, when the code is valid, previews it straight away. */
+  initialCode?: string | null;
+}) {
   const { userId, isLoaded: authLoaded } = useAuth();
   const { dbUserId, isLoaded: userLoaded } = useCurrentUser();
-  const [open, setOpen] = useState(false);
-  const [code, setCode] = useState("");
+  const linkedCode = initialCode === null ? null : normalizeInviteCode(initialCode).slice(0, 8);
+  const [open, setOpen] = useState(linkedCode !== null);
+  const [code, setCode] = useState(linkedCode ?? "");
+  const autoPreviewed = useRef(false);
   const [pool, setPool] = useState<GroupPoolPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -208,6 +233,29 @@ export function GroupPoolInvitePreview({ onRequestSubmitted }: { onRequestSubmit
     }
   }, [code, dbUserId, onRequestSubmitted]);
 
+  const lookUp = useCallback(async (lookupCode: string) => {
+    if (!dbUserId) return;
+    setIsLoading(true);
+    setError(null);
+    setPool(null);
+    try {
+      setPool(await groupPoolService.previewGroupPool(dbUserId, lookupCode));
+    } catch (cause) {
+      setError(cause instanceof ApiError && cause.code === "CODE_NOT_FOUND"
+        ? "No open pool matches that code. Check it with the person who invited you."
+        : "We couldn't load this invite. Check your connection and try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [dbUserId]);
+
+  // Invite links preview the code once the account is ready.
+  useEffect(() => {
+    if (autoPreviewed.current || !linkedCode || !isValidInviteCode(linkedCode) || !hasAccountIdentity) return;
+    autoPreviewed.current = true;
+    void lookUp(linkedCode);
+  }, [hasAccountIdentity, linkedCode, lookUp]);
+
   const previewInvite = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isLoading) return;
@@ -220,19 +268,7 @@ export function GroupPoolInvitePreview({ onRequestSubmitted }: { onRequestSubmit
       setError("Enter the full 8-character invite code.");
       return;
     }
-
-    setIsLoading(true);
-    setError(null);
-    setPool(null);
-    try {
-      setPool(await groupPoolService.previewGroupPool(dbUserId || "", code));
-    } catch (cause) {
-      setError(cause instanceof ApiError && cause.code === "CODE_NOT_FOUND"
-        ? "No open pool matches that code. Check it with the person who invited you."
-        : "We couldn't load this invite. Check your connection and try again.");
-    } finally {
-      setIsLoading(false);
-    }
+    await lookUp(code);
   };
 
   return (

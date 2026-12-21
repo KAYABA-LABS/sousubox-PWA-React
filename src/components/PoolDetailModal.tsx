@@ -6,8 +6,9 @@ import { Loader2, XCircle } from "lucide-react";
 import { Badge } from "@/components/ds";
 import { PayoutBreakdown } from "@/components/pools/PayoutBreakdown";
 import { SegmentMeter } from "@/components/pools/SegmentMeter";
-import { formatGHS, humanizeEnum } from "@/lib/format";
-import { perPeriod, shortPoolName } from "@/lib/pool-format";
+import { formatGHS } from "@/lib/format";
+import { perPeriod, poolBadge, shortPoolName } from "@/lib/pool-format";
+import { DebtJoinBlock } from "@/components/pools/DebtJoinBlock";
 import type { DiscoverPool, AvailablePoolDetails } from "@/lib/api";
 
 interface PoolDetailModalProps {
@@ -19,6 +20,8 @@ interface PoolDetailModalProps {
   onClose: () => void;
   onJoin: (poolId: string, slots: number) => void;
   isJoining: boolean;
+  /** Total the user owes; when above 0 joining is blocked with a link to the debts page. */
+  owedTotal?: number;
 }
 
 /** Long date such as "20 December 2026", or null. */
@@ -51,7 +54,9 @@ export function PoolDetailModal({
   onClose,
   onJoin,
   isJoining,
+  owedTotal = 0,
 }: PoolDetailModalProps) {
+  const badge = poolBadge(listItem.template);
   const slots = 1;
   const ready = !!details && !detailsError;
 
@@ -69,7 +74,7 @@ export function PoolDetailModal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="flex max-h-[90dvh] w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
         <DialogHeader className="gap-3 px-5 pt-5 pr-14 pb-5 text-left sm:px-6 sm:pt-6 sm:pb-6">
-          <Badge tone="success" className="self-start">{humanizeEnum(listItem.template.tier)} tier</Badge>
+          {badge && <Badge tone="success" className="self-start">{badge}</Badge>}
           <DialogTitle className="text-[22px] leading-tight font-semibold tracking-[-0.01em] text-balance text-sb-ink sm:text-[26px]">
             {shortPoolName(listItem.template.name)}
           </DialogTitle>
@@ -139,13 +144,17 @@ export function PoolDetailModal({
               <p className="text-[14px] text-sb-ink-2">
                 {startLabel ? `First contribution is due on ${startLabel}.` : "First contribution is due on the group’s start day."}
               </p>
-              <Button
-                onClick={() => onJoin(listItem.id, slots)}
-                disabled={isJoining}
-                className="h-12 rounded-full bg-sb-brand-800 px-8 font-semibold text-white hover:bg-sb-brand-700 sm:min-w-44"
-              >
-                {isJoining ? <Loader2 aria-label="Joining" className="size-5 animate-spin" /> : `Join pool · ${formatGHS(joinTotal)}`}
-              </Button>
+              {owedTotal > 0 ? (
+                <DebtJoinBlock total={owedTotal} className="sm:max-w-sm" />
+              ) : (
+                <Button
+                  onClick={() => onJoin(listItem.id, slots)}
+                  disabled={isJoining}
+                  className="h-12 rounded-full bg-sb-brand-800 px-8 font-semibold text-white hover:bg-sb-brand-700 sm:min-w-44"
+                >
+                  {isJoining ? <Loader2 aria-label="Joining" className="size-5 animate-spin" /> : `Join pool · ${formatGHS(joinTotal)}`}
+                </Button>
+              )}
             </div>
           </>
         )}

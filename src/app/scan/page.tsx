@@ -14,6 +14,7 @@ import {
   parseCameraError,
 } from "@/lib/camera";
 import jsQR from "jsqr";
+import { extractInviteCode } from "@/lib/inviteCode";
 
 type CameraState =
   | "loading"
@@ -53,6 +54,14 @@ export default function ScanPage() {
       // Stop scanning immediately
       if (scanLoopRef.current) {
         scanLoopRef.current.stop();
+      }
+
+      // Group pool invite: a /pools/join?code= link or a bare code
+      const inviteCode = extractInviteCode(data);
+      if (inviteCode) {
+        cleanup();
+        router.push(`/pools/join?code=${inviteCode}`);
+        return;
       }
 
       try {
