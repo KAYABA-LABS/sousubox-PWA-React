@@ -1,5 +1,6 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
-import { NextResponse } from "next/server";
+import { isDevBypassEnabled } from "@/lib/dev";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 
 const isPublicRoute = createRouteMatcher([
   "/",
@@ -10,15 +11,10 @@ const isPublicRoute = createRouteMatcher([
   "/learn-more",
   "/privacy",
   "/terms",
+  "/dev/bypass",
 ]);
 
-// Dev-only: skips route protection; the client uses the stand-in session in lib/session.ts.
-const devBypass =
-  process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_BYPASS === "true";
-
 const withClerkAuth = clerkMiddleware(async (auth, request) => {
-  if (devBypass) return;
-
   // Didit redirects back here cross-site after KYC. Clerk can't reliably
   // read the session server-side on that hop, so let the client-side
   // Clerk session handle auth for this landing (see /kyc page guard).
@@ -50,7 +46,18 @@ const withClerkAuth = clerkMiddleware(async (auth, request) => {
   }
 });
 
-export default withClerkAuth;
+export default function middleware(request: NextRequest, event: NextFetchEvent) {
+  if (isDevBypassEnabled()) {
+    if (request.nextUrl.pathname === "/signin" || request.nextUrl.pathname === "/signup") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/dashboard";
+      return NextResponse.redirect(url);
+    }
+    return NextResponse.next();
+  }
+
+  return withClerkAuth(request, event);
+}
 
 export const config = {
   matcher: [

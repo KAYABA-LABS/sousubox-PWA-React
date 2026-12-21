@@ -5,56 +5,64 @@ import {
   useClerk as useClerkClerk,
   useUser as useClerkUser,
 } from "@clerk/nextjs";
+import { isDevBypassEnabled } from "@/lib/dev";
+import { devBypassUserId } from "@/lib/api";
 
-/** True only in non-production builds with NEXT_PUBLIC_DEV_BYPASS=true; inlined at build time. */
-export const DEV_BYPASS =
-  process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_BYPASS === "true";
-
-const DEV_USER_ID = process.env.NEXT_PUBLIC_DEV_USERID ?? "";
-
-const devUser = {
-  id: "dev-bypass-clerk-user",
-  firstName: "Demo",
-  lastName: "User",
-  fullName: "Demo User",
-  username: "demo_user",
-  hasImage: false,
-  imageUrl: "",
-  primaryEmailAddress: { emailAddress: "demo.user@sousubox.dev" },
-  emailAddresses: [{ emailAddress: "demo.user@sousubox.dev" }],
-  phoneNumbers: [{ phoneNumber: "+233200000001" }],
-  unsafeMetadata: { userId: DEV_USER_ID },
-  publicMetadata: {},
-  update: async () => devUser,
-  reload: async () => devUser,
-  createPhoneNumber: async () => ({ prepareVerification: async () => undefined }),
-};
-
-/** Signed-in Clerk auth state for the dev bypass; the backend does not enforce tokens. */
-function useDevAuth() {
+/**
+ * Drop-in replacement for Clerk's useAuth. With NEXT_PUBLIC_DEV_BYPASS=true it
+ * reports the session as loaded and signed in as NEXT_PUBLIC_DEV_USERID, so
+ * pages render without waiting on Clerk. Otherwise it returns Clerk's own values.
+ */
+export function useAuth(): ReturnType<typeof useClerkAuth> {
+  const clerk = useClerkAuth();
+  if (!isDevBypassEnabled()) return clerk;
+  const userId = devBypassUserId();
   return {
+    ...clerk,
     isLoaded: true,
-    isSignedIn: true,
-    userId: devUser.id,
-    sessionId: "dev-bypass-session",
+    isSignedIn: Boolean(userId),
+    userId,
+    sessionId: null,
     getToken: async () => null,
-    signOut: async () => undefined,
-  } as unknown as ReturnType<typeof useClerkAuth>;
+  } as ReturnType<typeof useClerkAuth>;
 }
 
-/** Fake Clerk user whose metadata carries the seeded backend user id. */
-function useDevUser() {
-  return { isLoaded: true, isSignedIn: true, user: devUser } as unknown as ReturnType<
-    typeof useClerkUser
-  >;
+/**
+ * Drop-in replacement for Clerk's useUser. With the dev bypass on it returns a
+ * local dev user whose metadata carries the bypass user id, so pages that read
+ * the backend id or name do not wait on Clerk.
+ */
+export function useUser(): ReturnType<typeof useClerkUser> {
+  const clerk = useClerkUser();
+  if (!isDevBypassEnabled()) return clerk;
+  const userId = devBypassUserId();
+  const user = {
+    id: userId ?? "dev-user",
+    firstName: "Dev",
+    lastName: "User",
+    fullName: "Dev User",
+    imageUrl: "",
+    hasImage: false,
+    primaryEmailAddress: null,
+    primaryPhoneNumber: null,
+    phoneNumbers: [],
+    emailAddresses: [],
+    externalAccounts: [],
+    unsafeMetadata: { userId },
+    publicMetadata: {},
+    update: async () => {
+      throw new Error("Profile changes are not available in the dev bypass.");
+    },
+  };
+  return { ...clerk, isLoaded: true, isSignedIn: Boolean(userId), user } as unknown as ReturnType<typeof useClerkUser>;
 }
 
-/** Clerk handle with a no-op sign-out so the dev session stays signed in. */
-function useDevClerk() {
-  return { signOut: async () => undefined } as unknown as ReturnType<typeof useClerkClerk>;
+/**
+ * Drop-in replacement for Clerk's useClerk. With the dev bypass on, signOut is
+ * a no-op so the dev session stays signed in; otherwise Clerk's own handle.
+ */
+export function useClerk(): ReturnType<typeof useClerkClerk> {
+  const clerk = useClerkClerk();
+  if (!isDevBypassEnabled()) return clerk;
+  return { ...clerk, signOut: async () => undefined } as unknown as ReturnType<typeof useClerkClerk>;
 }
-
-/** Clerk session hooks, swapped for fixed dev-bypass stand-ins when the bypass is on. */
-export const useAuth = DEV_BYPASS ? useDevAuth : useClerkAuth;
-export const useUser = DEV_BYPASS ? useDevUser : useClerkUser;
-export const useClerk = DEV_BYPASS ? useDevClerk : useClerkClerk;
