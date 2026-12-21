@@ -1,52 +1,36 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { ArrowLeft, MessageCircle, Mail, Phone } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, ArrowRight, LifeBuoy } from "lucide-react";
 
 export default function ContactSupport() {
-  const router = useRouter();
-
   return (
-    <div className="min-h-screen bg-[#FBF6EF] dark:bg-[#0C0F14] p-6 pb-32">
-      <div className="max-w-2xl mx-auto">
-        <button
-          onClick={() => router.push("/settings")}
-          className="flex items-center gap-2 text-gray-500 dark:text-gray-400 hover:text-[#0C0F14] dark:hover:text-white mb-6 transition-colors"
+    <main id="main-content" className="min-h-dvh bg-sb-canvas px-5 py-7 pb-28 sm:px-8 lg:px-10">
+      <div className="mx-auto max-w-2xl">
+        <Link
+          href="/settings"
+          className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-sb-ink-2 transition-colors hover:text-sb-ink focus-visible:outline-2 focus-visible:outline-sb-brand-600"
         >
-          <ArrowLeft className="w-5 h-5" />
-          <span>Settings</span>
-        </button>
-        <h1 className="text-2xl font-bold text-[#0C0F14] dark:text-white mb-6">Contact Support</h1>
-        <div className="space-y-3">
-          <button className="w-full bg-white dark:bg-[#151A1F] rounded-xl p-5 flex items-center gap-4 hover:bg-gray-50 dark:hover:bg-[#1A1F25] transition-colors">
-            <div className="w-12 h-12 bg-[#0D4F3C]/10 dark:bg-[#156B53]/10 rounded-full flex items-center justify-center">
-              <MessageCircle className="w-6 h-6 text-[#0D4F3C] dark:text-[#156B53]" />
-            </div>
-            <div className="text-left flex-1">
-              <h3 className="text-[#0C0F14] dark:text-white font-semibold">Live Chat</h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400">Average response: 2 min</p>
-            </div>
-          </button>
-          <button className="w-full bg-white dark:bg-[#151A1F] rounded-xl p-5 flex items-center gap-4 hover:bg-gray-50 dark:hover:bg-[#1A1F25] transition-colors">
-            <div className="w-12 h-12 bg-blue-50 dark:bg-blue-500/10 rounded-full flex items-center justify-center">
-              <Mail className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-            </div>
-            <div className="text-left flex-1">
-              <h3 className="text-[#0C0F14] dark:text-white font-semibold">Email Support</h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400">support@vaulta.app</p>
-            </div>
-          </button>
-          <button className="w-full bg-white dark:bg-[#151A1F] rounded-xl p-5 flex items-center gap-4 hover:bg-gray-50 dark:hover:bg-[#1A1F25] transition-colors">
-            <div className="w-12 h-12 bg-purple-50 dark:bg-purple-500/10 rounded-full flex items-center justify-center">
-              <Phone className="w-6 h-6 text-purple-600 dark:text-purple-400" />
-            </div>
-            <div className="text-left flex-1">
-              <h3 className="text-[#0C0F14] dark:text-white font-semibold">Phone Support</h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400">1-800-VAULTA (24/7)</p>
-            </div>
-          </button>
+          <ArrowLeft aria-hidden="true" className="size-4" />
+          Settings
+        </Link>
+        <div className="rounded-sb-card border border-sb-line bg-sb-surface p-6 sm:p-8">
+          <span className="flex size-12 items-center justify-center rounded-full bg-sb-tint text-sb-brand-700">
+            <LifeBuoy aria-hidden="true" className="size-6" />
+          </span>
+          <h1 className="mt-5 text-2xl font-semibold tracking-tight text-sb-ink">Contact support</h1>
+          <p className="mt-2 text-sm leading-6 text-sb-ink-2">
+            Send a support request and keep its replies together in your inbox.
+          </p>
+          <Link
+            href="/support"
+            className="mt-6 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-sb-brand-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-sb-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sb-brand-600 sm:w-auto"
+          >
+            Open support inbox
+            <ArrowRight aria-hidden="true" className="size-4" />
+          </Link>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

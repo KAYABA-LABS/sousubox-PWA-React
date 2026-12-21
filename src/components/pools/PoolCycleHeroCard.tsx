@@ -1,10 +1,9 @@
-"use client";
-
-import { motion } from "framer-motion";
-import { ProgressRing } from "@/components/ui/progress-ring";
+import { formatGHS } from "@/lib/format";
+import { SegmentMeter } from "./SegmentMeter";
 
 interface PoolCycleHeroCardProps {
-  tier: string;
+  /** Label such as "Gold Tier" or "Group"; hidden when null. */
+  badge?: string | null;
   cyclePot: { currency: string; amount: number };
   contributionAmount: number | null;
   currentCycle: number;
@@ -12,65 +11,41 @@ interface PoolCycleHeroCardProps {
   daysLeftInCycle: number | null;
 }
 
-export function PoolCycleHeroCard({
-  tier,
-  cyclePot,
-  contributionAmount,
-  currentCycle,
-  totalCycles,
-  daysLeftInCycle,
-}: PoolCycleHeroCardProps) {
-  const ratio = totalCycles > 0 ? Math.min(currentCycle / totalCycles, 1) : 0;
+/** "Payout in 3 days" from the backend's countdown to the next payout. */
+function payoutCountdown(days: number | null) {
+  if (days === null) return null;
+  if (days <= 0) return "Payout today";
+  return `Payout in ${days} ${days === 1 ? "day" : "days"}`;
+}
+
+/** Where the pool is in its rotation: the cycle meter, this cycle's pot and the member's share of it. */
+export function PoolCycleHeroCard({ badge, cyclePot, contributionAmount, currentCycle, totalCycles, daysLeftInCycle }: PoolCycleHeroCardProps) {
+  const countdown = payoutCountdown(daysLeftInCycle);
+  const pot = cyclePot.currency === "GHS" ? formatGHS(cyclePot.amount) : `${cyclePot.currency} ${cyclePot.amount.toLocaleString()}`;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 15 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="relative rounded-[28px] overflow-hidden shadow-[0_4px_16px_rgba(0,0,0,0.12),0_16px_40px_rgba(0,0,0,0.10)] dark:shadow-black/40"
-    >
-      <div className="absolute inset-0 bg-gradient-to-br from-[#0D4F3C] to-[#156B53] z-0" />
-      <div className="absolute right-[-40px] top-[-40px] w-[180px] h-[180px] rounded-full bg-white/5 z-0" />
-      <svg className="absolute left-[-20px] bottom-[-40px] w-[160px] h-[160px] opacity-[0.10] text-white z-0" viewBox="0 0 100 100">
-        <circle cx="50" cy="50" r="48" fill="none" stroke="currentColor" strokeWidth="1" />
-        <circle cx="50" cy="50" r="40" fill="none" stroke="currentColor" strokeWidth="0.7" />
-      </svg>
-      <div className="relative z-10 p-6 flex flex-col gap-5">
-        <span className="self-start inline-flex items-center px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-widest text-white">
-          {tier} Tier
-        </span>
-
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex-1 min-w-0">
-            {contributionAmount !== null && (
-              <div>
-                <p className="text-[9px] text-white/60 uppercase tracking-wider font-semibold">Contribution</p>
-                <p className="text-lg font-bold text-[#D4A843] mt-0.5 truncate">
-                  {cyclePot.currency} {contributionAmount.toLocaleString()}
-                </p>
-              </div>
-            )}
-            <div className={contributionAmount !== null ? "mt-3 pt-3 border-t border-white/15" : undefined}>
-              <p className="text-[9px] text-white/60 uppercase tracking-wider font-semibold">This cycle&apos;s pot</p>
-              <p className="text-xl font-bold text-[#D4A843] mt-0.5 truncate">
-                {cyclePot.currency} {cyclePot.amount.toLocaleString()}
-              </p>
-            </div>
-          </div>
-
-          <ProgressRing value={ratio} size={112} stroke={9} trackClassName="text-white/15" progressClassName="text-[#D4A843]" className="shrink-0">
-            <div className="text-center">
-              <p className="text-[9px] text-white/60 uppercase tracking-wider font-semibold">Cycle</p>
-              <p className="text-xl font-bold text-white leading-none mt-1">
-                {currentCycle}
-                <span className="text-white/40 font-semibold">/{totalCycles}</span>
-              </p>
-              <p className="text-[10px] text-white/60 font-medium mt-1">
-                {daysLeftInCycle === null ? "—" : `${daysLeftInCycle}d left`}
-              </p>
-            </div>
-          </ProgressRing>
-        </div>
+    <section aria-labelledby="cycle-heading" className="rounded-sb-card border border-sb-line bg-sb-surface p-5 shadow-sb-card sm:p-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        {badge && <p className="text-[13px] font-semibold text-sb-brand-700 dark:text-sb-brand-400">{badge}</p>}
+        {countdown && <p className="text-[13px] text-sb-ink-2">{countdown}</p>}
       </div>
-    </motion.div>
+      <h2 id="cycle-heading" className="mt-2 text-[20px] leading-snug font-semibold text-sb-ink sm:text-[22px]">
+        Cycle <span className="tabular">{currentCycle}</span> of <span className="tabular">{totalCycles}</span>
+      </h2>
+      <SegmentMeter className="mt-4" filled={currentCycle} total={totalCycles} label={`Cycle ${currentCycle} of ${totalCycles}`} />
+
+      <dl className="mt-6 space-y-3 border-t border-sb-line pt-5">
+        <div className="flex items-baseline justify-between gap-4">
+          <dt className="text-[14px] text-sb-ink-2">This cycle’s pot</dt>
+          <dd className="text-[22px] leading-8 font-semibold whitespace-nowrap text-sb-brand-700 tabular sm:text-[26px] dark:text-sb-brand-400">{pot}</dd>
+        </div>
+        {contributionAmount !== null && (
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="text-[14px] text-sb-ink-2">Your contribution</dt>
+            <dd className="text-[16px] font-semibold whitespace-nowrap text-sb-ink tabular">{formatGHS(contributionAmount)}</dd>
+          </div>
+        )}
+      </dl>
+    </section>
   );
 }

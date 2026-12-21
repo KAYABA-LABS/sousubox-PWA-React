@@ -1,315 +1,268 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Dock } from "@/components/dashboard/Dock";
-import { useAuth, useUser } from "@clerk/nextjs";
-import { isDevMode } from "@/lib/dev";
-import {
-  Bell,
-  CheckCheck,
-  Trash2,
-  Clock,
-} from "lucide-react";
+import { useAuth } from "@/lib/session";
+import { toast } from "sonner";
+import { CheckCheck, LoaderCircle } from "lucide-react";
+import { MobileNav } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { InboxEmpty, InboxError, InboxSkeleton, NotificationList } from "@/components/notifications/InboxItems";
+import {
+  notificationsApi,
+  type NotificationCategory,
+  type NotificationItem,
+} from "@/lib/notifications";
+import { notificationHref } from "@/lib/notification-presentation";
 
-type NotificationCategory = "all" | "security" | "transactions" | "alerts";
+type CategoryFilter = "ALL" | NotificationCategory;
+type StatusFilter = "all" | "unread" | "read";
 
-interface Notification {
-  id: string;
-  category: "security" | "transaction" | "alert" | "promo";
-  title: string;
-  message: string;
-  timestamp: string;
-  priority: "high" | "medium" | "low";
-  icon: React.ElementType;
-  read: boolean;
-}
+const CATEGORY_FILTERS: Array<{ value: CategoryFilter; label: string }> = [
+  { value: "ALL", label: "All" },
+  { value: "SYSTEM", label: "System" },
+  { value: "ACCOUNT", label: "Account" },
+  { value: "TRANSACTION", label: "Transactions" },
+  { value: "POOL", label: "Pools" },
+  { value: "CONTRIBUTION", label: "Contributions" },
+  { value: "PAYOUT", label: "Payouts" },
+  { value: "DISPUTE", label: "Disputes" },
+  { value: "SECURITY", label: "Security" },
+  { value: "SOCIAL", label: "Social" },
+];
 
-function formatTimeAgo(timestamp: string): string {
-  const notificationDate = new Date(timestamp);
-  const now = new Date();
-  const diffInMs = now.getTime() - notificationDate.getTime();
-  const diffInMinutes = Math.floor(diffInMs / (1000 * 60));
-  const diffInHours = Math.floor(diffInMs / (1000 * 60 * 60));
-  const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24));
-  const diffInWeeks = Math.floor(diffInDays / 7);
-  const diffInMonths = Math.floor(diffInDays / 30);
-  const diffInYears = Math.floor(diffInDays / 365);
-
-  if (diffInMinutes < 1) return "Just now";
-  if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
-  if (diffInHours < 24) return `${diffInHours}h ago`;
-  if (diffInDays < 7) return `${diffInDays}d ago`;
-  if (diffInWeeks < 4) return `${diffInWeeks}w ago`;
-  if (diffInMonths < 12) return `${diffInMonths}mo ago`;
-  return `${diffInYears}y ago`;
-}
-
+/** Inbox: every notification, filterable by category and read state, with mark-as-read. */
 export default function InboxPage() {
   const router = useRouter();
   const { userId, isLoaded } = useAuth();
-  const { user } = useUser();
-  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<NotificationCategory>("all");
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [actionPending, setActionPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [category, setCategory] = useState<CategoryFilter>("ALL");
+  const [status, setStatus] = useState<StatusFilter>("all");
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const requestIdRef = useRef(0);
+  const pendingReadIds = useRef(new Set<string>());
+
+  const loadNotifications = useCallback(async (cursor?: string, append = false) => {
+    const requestId = ++requestIdRef.current;
+    if (append) setLoadingMore(true);
+    else {
+      setLoading(true);
+      setError(null);
+      setNotifications([]);
+      setNextCursor(null);
+      setHasMore(false);
+    }
+
+    try {
+      const [feed, unread] = await Promise.all([
+        notificationsApi.getNotifications({
+          limit: 20,
+          ...(cursor ? { cursor } : {}),
+          status,
+          ...(category === "ALL" ? {} : { category }),
+        }),
+        append ? Promise.resolve(null) : notificationsApi.getUnreadCount(),
+      ]);
+      if (requestId !== requestIdRef.current) return;
+      // A malformed page yields no items rather than crashing the whole inbox.
+      const page = feed.data;
+      const pageItems = Array.isArray(page?.items) ? page.items : [];
+      setNotifications((current) => {
+        const items = append ? [...current, ...pageItems] : pageItems;
+        return [...new Map(items.map((item) => [item.id, item])).values()];
+      });
+      setNextCursor(page?.pageInfo?.nextCursor ?? null);
+      setHasMore(page?.pageInfo?.hasMore ?? false);
+      if (unread) setUnreadCount(unread.data.unreadCount);
+    } catch (cause) {
+      if (requestId !== requestIdRef.current) return;
+      const message = cause instanceof Error ? cause.message : "Could not load notifications.";
+      if (append) toast.error("Could not load more notifications", { description: message });
+      else setError(message);
+    } finally {
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
+    }
+  }, [category, status]);
 
   useEffect(() => {
     if (!isLoaded) return;
-    if (!userId && !isDevMode()) {
-      router.push("/signin");
+    if (!userId) {
+      router.replace("/signin");
+      return;
+    }
+    void loadNotifications();
+  }, [userId, isLoaded, router, loadNotifications]);
+
+  const handleMarkAllRead = async () => {
+    if (actionPending || unreadCount === 0) return;
+    setActionPending(true);
+    try {
+      const result = await notificationsApi.markAllRead();
+      requestIdRef.current += 1;
+      setLoading(false);
+      setLoadingMore(false);
+      // Under "Unread" the list empties; otherwise rows stay visible, now marked read.
+      setNotifications((current) => status === "unread" ? [] : current.map((item) => ({ ...item, isRead: true })));
+      if (status === "unread") {
+        setNextCursor(null);
+        setHasMore(false);
+      }
+      setUnreadCount((count) => Math.max(0, count - result.data.updated));
+      toast.success("All notifications marked as read");
+    } catch (cause) {
+      toast.error("Could not mark notifications as read", {
+        description: cause instanceof Error ? cause.message : "Try again.",
+      });
+    } finally {
+      setActionPending(false);
+    }
+  };
+
+  const openNotification = async (item: NotificationItem) => {
+    const action = item.action;
+    const href = notificationHref(action);
+    if (action && !href) {
+      toast.info("This notification has no available destination yet");
       return;
     }
 
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLoading(false);
-  }, [userId, isLoaded, user, router]);
+    if (!item.isRead && !pendingReadIds.current.has(item.id)) {
+      pendingReadIds.current.add(item.id);
+      try {
+        await notificationsApi.markRead(item.id);
+        setNotifications((current) => status === "unread"
+          ? current.filter((notification) => notification.id !== item.id)
+          : current.map((notification) => notification.id === item.id
+            ? { ...notification, isRead: true }
+            : notification,
+          ),
+        );
+        setUnreadCount((count) => Math.max(0, count - 1));
+      } catch (cause) {
+        toast.error("Could not update notification", {
+          description: cause instanceof Error ? cause.message : "Try again.",
+        });
+        return;
+      } finally {
+        pendingReadIds.current.delete(item.id);
+      }
+    }
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
-
-  const filteredNotifications = notifications.filter((n) => {
-    if (filter === "all") return true;
-    if (filter === "security") return n.category === "security";
-    if (filter === "transactions")
-      return n.category === "transaction" || n.category === "promo";
-    if (filter === "alerts") return n.category === "alert";
-    return true;
-  });
-
-  const handleMarkAllRead = async () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    if (href) router.push(href);
   };
 
-  const handleDelete = async (id: string) => {
-    setNotifications((prev) => prev.filter((n) => n.id !== id));
-  };
-
-  const handleNotificationClick = async (id: string) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
-    );
+  const markRead = async (item: NotificationItem) => {
+    if (item.isRead || pendingReadIds.current.has(item.id)) return;
+    pendingReadIds.current.add(item.id);
+    try {
+      await notificationsApi.markRead(item.id);
+      setNotifications((current) => status === "unread"
+        ? current.filter((notification) => notification.id !== item.id)
+        : current.map((notification) => notification.id === item.id
+          ? { ...notification, isRead: true }
+          : notification,
+        ),
+      );
+      setUnreadCount((count) => Math.max(0, count - 1));
+    } catch (cause) {
+      toast.error("Could not update notification", {
+        description: cause instanceof Error ? cause.message : "Try again.",
+      });
+    } finally {
+      pendingReadIds.current.delete(item.id);
+    }
   };
 
   return (
-    <main id="main-content" role="main" className="min-h-screen bg-[#FBF6EF] dark:bg-[#0C0F14] flex flex-col pb-32">
-      <motion.header
-        role="banner"
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="px-5 pt-6 pb-4"
-      >
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h1 className="text-2xl font-bold text-[#0C0F14] dark:text-white">Inbox</h1>
-            {unreadCount > 0 && (
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                {unreadCount} unread message{unreadCount !== 1 ? "s" : ""}
+    <div className="min-h-dvh bg-sb-canvas pb-28 lg:pb-8">
+      <main id="main-content" className="mx-auto w-full max-w-3xl px-4 pt-6 sm:px-6 lg:px-8 lg:pt-10">
+        <header className="mb-6">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h1 className="text-[28px] leading-tight font-bold tracking-[-0.02em] text-sb-ink">Inbox</h1>
+              <p className="mt-1 text-[14px] text-sb-ink-2" aria-live="polite">
+                {loading ? "Checking for updates…" : unreadCount === 0 ? "Nothing unread" : `${unreadCount} unread`}
               </p>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
+            </div>
             <Button
+              type="button"
+              variant="outline"
               onClick={handleMarkAllRead}
-              disabled={unreadCount === 0}
-              className="w-10 h-10 rounded-xl bg-white dark:bg-[#151A1F] hover:bg-gray-100 dark:hover:bg-white/5 flex items-center justify-center transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              aria-label="Mark all as read"
+              disabled={unreadCount === 0 || actionPending || loading}
+              className="h-11 shrink-0 gap-2 rounded-full border-sb-line-strong bg-sb-surface px-4 text-[14px] font-semibold text-sb-ink hover:bg-sb-surface-2"
             >
-              <CheckCheck className="w-5 h-5 text-gray-500 dark:text-gray-400" strokeWidth={2} />
+              {actionPending ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : <CheckCheck aria-hidden="true" className="size-4" />}
+              <span className="max-sm:sr-only">Mark all as read</span>
             </Button>
           </div>
-        </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide">
-          <FilterPill
-            label="All"
-            active={filter === "all"}
-            onClick={() => setFilter("all")}
-            count={notifications.length}
-          />
-          <FilterPill
-            label="Security"
-            active={filter === "security"}
-            onClick={() => setFilter("security")}
-            count={
-              notifications.filter((n) => n.category === "security").length
-            }
-          />
-          <FilterPill
-            label="Transactions"
-            active={filter === "transactions"}
-            onClick={() => setFilter("transactions")}
-            count={
-              notifications.filter(
-                (n) => n.category === "transaction" || n.category === "promo"
-              ).length
-            }
-          />
-          <FilterPill
-            label="Alerts"
-            active={filter === "alerts"}
-            onClick={() => setFilter("alerts")}
-            count={notifications.filter((n) => n.category === "alert").length}
-          />
-        </div>
-      </motion.header>
-
-      <main className="flex-1 overflow-auto px-5 py-2">
-        {loading ? (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="flex flex-col items-center justify-center py-20"
-          >
-            <div className="w-12 h-12 border-4 border-emerald-200 dark:border-emerald-500/20 border-t-[#0D4F3C] dark:border-t-[#156B53] rounded-full animate-spin" />
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-4">
-              Loading notifications...
-            </p>
-          </motion.div>
-        ) : filteredNotifications.length === 0 ? (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="flex flex-col items-center justify-center py-20"
-          >
-            <div className="w-16 h-16 rounded-full bg-white dark:bg-[#151A1F] flex items-center justify-center mb-4">
-              <Bell className="w-8 h-8 text-gray-500 dark:text-gray-400" strokeWidth={1.5} />
-            </div>
-            <p className="text-sm font-medium text-[#0C0F14] dark:text-white mb-1">
-              No notifications
-            </p>
-            <p className="text-xs text-gray-500 dark:text-gray-400">You&apos;re all caught up</p>
-          </motion.div>
-        ) : (
-          <div className="space-y-2">
-            {filteredNotifications.map((notification, index) => (
-              <motion.div
-                key={notification.id}
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: index * 0.05 }}
-                onClick={() => handleNotificationClick(notification.id)}
-                className={`bg-white dark:bg-[#151A1F] rounded-2xl p-4 hover:bg-gray-100 dark:hover:bg-white/5 transition-all cursor-pointer relative overflow-hidden ${
-                  !notification.read ? "ring-1 ring-[#0D4F3C]/30 dark:ring-[#156B53]/30" : ""
-                }`}
-              >
-                {!notification.read && (
-                  <div className="absolute left-0 top-0 bottom-0 w-1 bg-linear-to-b from-[#0D4F3C] to-[#156B53]" />
-                )}
-
-                <div className="flex items-start gap-3.5">
-                  <div
-                    className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
-                      notification.priority === "high"
-                        ? "bg-red-500/10"
-                        : notification.category === "promo"
-                        ? "bg-purple-500/10"
-                        : "bg-emerald-50 dark:bg-emerald-500/10"
-                    }`}
+          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-hide sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" role="group" aria-label="Filter by category">
+              {CATEGORY_FILTERS.map((option) => {
+                const active = category === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setCategory(option.value)}
+                    className={`h-11 shrink-0 rounded-full px-4 text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sb-brand-500 ${active ? "bg-sb-brand-900 text-white dark:bg-sb-brand-700" : "border border-sb-line-strong bg-sb-surface text-sb-ink-2 hover:text-sb-ink"}`}
                   >
-                    <notification.icon
-                      className={`w-5 h-5 ${
-                        notification.priority === "high"
-                          ? "text-red-500 dark:text-red-400"
-                          : notification.category === "promo"
-                          ? "text-purple-400"
-                          : "text-emerald-600 dark:text-emerald-400"
-                      }`}
-                      strokeWidth={2}
-                    />
-                  </div>
-
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1.5">
-                      <span
-                        className={`text-[10px] font-semibold uppercase tracking-wider ${
-                          notification.priority === "high"
-                            ? "text-red-500 dark:text-red-400"
-                            : "text-gray-500 dark:text-gray-400"
-                        }`}
-                      >
-                        {notification.category}
-                      </span>
-                      <span className="text-gray-500 dark:text-gray-400">•</span>
-                      <span className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        {formatTimeAgo(notification.timestamp)}
-                      </span>
-                      {!notification.read && (
-                        <>
-                          <span className="text-gray-500 dark:text-gray-400">•</span>
-                          <Badge className="px-1.5 py-0.5 bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400 text-[9px] font-bold uppercase tracking-wider rounded">
-                            New
-                          </Badge>
-                        </>
-                      )}
-                    </div>
-                    <h3
-                      className={`text-sm font-bold mb-1.5 ${
-                        !notification.read ? "text-[#0C0F14] dark:text-white" : "text-gray-700 dark:text-gray-300"
-                      }`}
-                    >
-                      {notification.title}
-                    </h3>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed pr-10">
-                      {notification.message}
-                    </p>
-                  </div>
-                </div>
-
-                <Button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleDelete(notification.id);
-                  }}
-                  className="absolute top-4 right-4 w-7 h-7 rounded-lg bg-red-500/0 hover:bg-red-500/10 flex items-center justify-center transition-colors group"
-                  aria-label="Delete notification"
-                >
-                  <Trash2
-                    className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400 group-hover:text-red-500 dark:group-hover:text-red-400 transition-colors"
-                    strokeWidth={2}
-                  />
-                </Button>
-              </motion.div>
-            ))}
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+            <label className="sr-only" htmlFor="inbox-status">Filter notifications by read status</label>
+            <select
+              id="inbox-status"
+              value={status}
+              onChange={(event) => setStatus(event.target.value as StatusFilter)}
+              className="h-11 w-full shrink-0 rounded-full border border-sb-line-strong bg-sb-surface px-4 text-[14px] text-sb-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sb-brand-500 sm:w-auto"
+            >
+              <option value="all">All</option>
+              <option value="unread">Unread</option>
+              <option value="read">Read</option>
+            </select>
           </div>
-        )}
+        </header>
+
+        <section aria-label="Notifications" aria-busy={loading || loadingMore}>
+          {loading ? (
+            <InboxSkeleton />
+          ) : error ? (
+            <InboxError onRetry={() => void loadNotifications()} />
+          ) : notifications.length === 0 ? (
+            <InboxEmpty unreadOnly={status === "unread"} />
+          ) : (
+            <NotificationList items={notifications} onOpen={(item) => void openNotification(item)} onMarkRead={(item) => void markRead(item)} />
+          )}
+
+          {!loading && !error && hasMore && (
+            <div className="flex justify-center py-6">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => nextCursor && void loadNotifications(nextCursor, true)}
+                disabled={loadingMore || !nextCursor}
+                className="min-h-11 min-w-40 gap-2 rounded-full"
+              >
+                {loadingMore ? <><LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> Loading…</> : "Load more"}
+              </Button>
+            </div>
+          )}
+        </section>
       </main>
-
-      <Dock activeItem="" onItemClick={(href) => router.push(href)} />
-    </main>
-  );
-}
-
-function FilterPill({
-  label,
-  active,
-  onClick,
-  count,
-}: {
-  label: string;
-  active: boolean;
-  onClick: () => void;
-  count: number;
-}) {
-  return (
-    <Button
-      onClick={onClick}
-      className={`px-4 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition-all ${
-        active
-          ? "bg-[#0D4F3C] text-white"
-          : "bg-white dark:bg-[#151A1F] text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5"
-      }`}
-    >
-      {label}
-      {count > 0 && (
-        <span
-          className={`ml-1.5 ${active ? "text-white/70" : "text-gray-500 dark:text-gray-400"}`}
-        >
-          ({count})
-        </span>
-      )}
-    </Button>
+      <MobileNav />
+    </div>
   );
 }
